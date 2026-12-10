@@ -223,7 +223,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       justify-content: space-between;
       gap: 12px;
     }
-    .title-area { min-width: 0; flex: 1 1 300px; }
+    .title-area { min-width: 0; flex: 1 1 240px; max-width: 100%; }
     h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
     h2 { margin: 0; font-size: 15px; font-weight: 700; }
     h3 { margin: 0 0 8px 0; font-size: 14px; font-weight: 700; }
@@ -233,13 +233,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
     }
     .fund-tabs {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-      overflow-x: auto;
-      white-space: nowrap;
+      min-width: 0;
       max-width: 100%;
     }
     button {
@@ -354,10 +356,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
     .tab-strip {
       display: flex;
+      flex-wrap: wrap;
       gap: 4px;
       border-bottom: 1px solid var(--card-border);
-      overflow-x: auto;
-      white-space: nowrap;
     }
     .panel-tab {
       background: transparent;
@@ -514,6 +515,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
     @media (max-width: 600px) {
       body { padding: 10px; }
+      .card { padding: 12px; }
+      .header-actions, .fund-tabs { width: 100%; }
+      .fund-tabs button { padding: 6px 10px; }
       .kpi-grid, .acc-grid { grid-template-columns: 1fr; }
       .canvas-box { height: 260px; }
     }
