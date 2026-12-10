@@ -52,7 +52,14 @@ def test_parse_yahoo_handles_none_close_and_regular_market_price():
 def test_config_presets_loaded():
     funds = load_fund_configs()
     codes = {f.code for f in funds}
-    assert {"B-INNOTECH", "B-INNOTECHRMF", "K-USXNDQ-A(A)", "SCBS&P500"}.issubset(codes)
+    assert {
+        "B-INNOTECH",
+        "B-INNOTECHRMF",
+        "K-USXNDQ-A(A)",
+        "SCBS&P500",
+        "K-ATECH",
+        "K-CHINA-A(D)",
+    }.issubset(codes)
 
 
 def test_b_innotech_3layer_nowcast_and_accuracy():
@@ -79,6 +86,16 @@ def test_other_funds_calibration():
     assert sp.accuracy.layer1_mae_pct < 0.30
     assert sp.accuracy.layer1_directional_acc_pct > 90.0
     assert 0.0 <= sp.accuracy.implied_fx_hedge_pct <= 100.0
+
+    atech = analyze_fund("K-ATECH")
+    assert atech.accuracy.layer1_r2 > 0.95
+    assert atech.accuracy.layer2_5d_corr > 0.85
+    assert atech.attribution.layer2_nav > 0
+
+    china = analyze_fund("K-CHINA-A(D)")
+    assert china.accuracy.layer1_r2 > 0.95
+    assert china.accuracy.layer2_5d_corr > 0.85
+    assert china.attribution.layer2_nav > 0
 
 
 def test_backtest_causal_strategies():

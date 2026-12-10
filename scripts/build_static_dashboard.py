@@ -538,7 +538,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               <input id="sUs" type="range" min="-10" max="10" step="0.25" value="0" />
             </div>
             <div>
-              <div class="sim-slider-lbl"><span>Asia (TSMC / Samsung / China Tech)</span><span id="sAsLbl" class="mono">0.00%</span></div>
+              <div class="sim-slider-lbl"><span>Asia (TSMC / Samsung / China / Japan Tech)</span><span id="sAsLbl" class="mono">0.00%</span></div>
               <input id="sAs" type="range" min="-10" max="10" step="0.25" value="0" />
             </div>
             <div>
@@ -738,7 +738,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const d = curData();
       const a = d.attribution;
       const z = d.zone;
-      const clk = meta.valuation_style === "luxembourg_cet" ? "Luxembourg ~16:00 CET" : "US Close 16:00 ET";
+      const clk =
+        meta.valuation_style === "luxembourg_cet"
+          ? "Luxembourg ~16:00 CET"
+          : meta.valuation_style === "asia_close"
+          ? "Asia Close (~15:00 BKK)"
+          : "US Close 16:00 ET";
       $("subTitle").textContent = `${meta.name_th} (${meta.amc}) · Master: ${meta.master_name} · Clock: ${clk} · Holdings ณ ${meta.holdings_as_of}`;
 
       $("kOffDate").textContent = a.official_date;

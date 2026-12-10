@@ -20,6 +20,9 @@ class ProxyConfig(BaseModel):
     name: str
     weight_pct: float
     region: str = "US"
+    currency: str = "USD"
+    fx_pair: Optional[str] = None
+    fx_direction: int = 1
 
 
 class FundConfig(BaseModel):
@@ -32,7 +35,7 @@ class FundConfig(BaseModel):
     master_name: str
     master_isin: str = ""
     master_yahoo: str
-    valuation_style: Literal["luxembourg_cet", "us_close"] = "luxembourg_cet"
+    valuation_style: Literal["luxembourg_cet", "us_close", "asia_close"] = "luxembourg_cet"
     fx_currency: str = "USD"
     fx_pair: str = "THB=X"
     cutoff_time_bkk: str = "15:30"
@@ -289,7 +292,7 @@ class CustomFundRequest(BaseModel):
     fund_id: str
     master_yahoo: str
     master_name: Optional[str] = None
-    valuation_style: Literal["luxembourg_cet", "us_close"] = "us_close"
+    valuation_style: Literal["luxembourg_cet", "us_close", "asia_close"] = "us_close"
     typical_nav_lag_days: int = 2
     front_end_fee_pct: float = 0.5
     futures_symbol: Optional[str] = "NQ=F"

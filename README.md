@@ -20,6 +20,8 @@
 - **`B-INNOTECHRMF`** — กองทุนเปิดบัวหลวงโกลบอลอินโนเวชั่นและเทคโนโลยีเพื่อการเลี้ยงชีพ
 - **`K-USXNDQ-A(A)`** — กองทุนเปิดเค หุ้นยูเอส ดัชนีเอ็นดีคิว 100-A (Master: Invesco QQQ)
 - **`SCBS&P500`** — กองทุนเปิดไทยพาณิชย์ หุ้นยูเอส (Master: iShares Core S&P 500 IVV)
+- **`K-ATECH`** — กองทุนเปิดเค เอเชีย เทคโนโลยี หุ้นทุน (Master: JPMorgan Pacific Technology Fund Class C USD)
+- **`K-CHINA-A(D)`** — กองทุนเปิดเค ไชน่า หุ้นทุน-A ชนิดจ่ายเงินปันผล (Master: JPMorgan Funds - China Fund Class I USD)
 - สามารถค้นหาและเพิ่มกองทุน FIF อื่น ๆ จาก Finnomena ได้ผ่านหน้า Web UI (`+ เพิ่มกองทุน`) หรือ `config/funds.json`
 
 ## วิธีใช้งาน CLI

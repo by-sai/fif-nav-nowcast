@@ -117,6 +117,8 @@ def analyze_fund(
             symbols_needed.append(h.adr_symbol)
     for p in fund.proxy_basket:
         symbols_needed.append(p.symbol)
+        if p.fx_pair:
+            symbols_needed.append(p.fx_pair)
     if fund.futures_symbol:
         symbols_needed.append(fund.futures_symbol)
 
@@ -401,7 +403,7 @@ def analyze_fund(
 
     for p in fund.proxy_basket:
         ha, c_l2 = _compute_item_move(
-            p.symbol, p.name, p.region, "USD", p.weight_pct, None, 1, attr_ref_date, True
+            p.symbol, p.name, p.region, p.currency, p.weight_pct, p.fx_pair, p.fx_direction, attr_ref_date, True
         )
         holdings_attr.append(ha)
         bottom_up_master_ret += c_l2
@@ -571,11 +573,21 @@ def analyze_fund(
         )
     )
 
-    valuation_note = (
-        "กองทุนหลัก Fidelity จดทะเบียนในลักเซมเบิร์ก ตัดยอดราคา ~16:00 CET (22:00 น. ไทย / ~10:00 น. นิวยอร์ก) ทำให้ราคาปิด US ช่วงบ่ายของวันเดียวกันจะถูกสะท้อนใน NAV วันถัดไป"
-        if fund.valuation_style == "luxembourg_cet"
-        else "กองทุนอ้างอิง ETF ตลาดสหรัฐฯ ตัดยอดราคาปิดตลาดนิวยอร์ก (16:00 ET) จึงเชื่อมราคา Master ETF โดยตรงและเสริมด้วย Futures ล่วงหน้าช่วงเช้าไทย"
-    )
+    if fund.valuation_style == "luxembourg_cet":
+        valuation_note = (
+            "กองทุนหลักจดทะเบียนในลักเซมเบิร์ก ตัดยอดราคา ~16:00 CET (22:00 น. ไทย / ~10:00 น. นิวยอร์ก) "
+            "ทำให้ราคาปิด US ช่วงบ่ายของวันเดียวกันจะถูกสะท้อนใน NAV วันถัดไป"
+        )
+    elif fund.valuation_style == "asia_close":
+        valuation_note = (
+            "กองทุนลงทุนในตลาดหุ้นเอเชีย/จีนเป็นหลักซึ่งปิดตลาดก่อนเวลา Cut-off 15:30 น. ไทย "
+            "จึงใช้ราคาหุ้น Top 10 และดัชนี/ETF เอเชียปรับค่าเงินเป็น USD คำนวณ Pre-NAV ได้ตรงวัน"
+        )
+    else:
+        valuation_note = (
+            "กองทุนอ้างอิง ETF ตลาดสหรัฐฯ ตัดยอดราคาปิดตลาดนิวยอร์ก (16:00 ET) "
+            "จึงเชื่อมราคา Master ETF โดยตรงและเสริมด้วย Futures ล่วงหน้าช่วงเช้าไทย"
+        )
 
     attribution = AttributionBridge(
         official_date=latest_official_date,
@@ -664,7 +676,7 @@ def _evaluate_and_fit_layer2(
             items.append((h.symbol, h.weight_pct / 100.0, h.fx_pair, h.fx_direction, h.region))
     for p in fund.proxy_basket:
         if p.symbol in yahoo_data and yahoo_data[p.symbol].get("bars"):
-            items.append((p.symbol, p.weight_pct / 100.0, None, 1, p.region))
+            items.append((p.symbol, p.weight_pct / 100.0, p.fx_pair, p.fx_direction, p.region))
 
     if not items:
         return 0.0, 0.0, 0.0, 0.0
@@ -812,7 +824,7 @@ def _compute_clock_bridge(
             items.append((h.symbol, h.weight_pct / 100.0, h.fx_pair, h.fx_direction, h.region))
     for p in fund.proxy_basket:
         if p.symbol in yahoo_data and yahoo_data[p.symbol].get("bars"):
-            items.append((p.symbol, p.weight_pct / 100.0, None, 1, p.region))
+            items.append((p.symbol, p.weight_pct / 100.0, p.fx_pair, p.fx_direction, p.region))
 
     m_dates = sorted(master_bars.keys())
     us_items = [x for x in items if x[4] == "US"]
