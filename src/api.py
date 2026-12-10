@@ -115,11 +115,11 @@ def list_funds() -> dict[str, Any]:
 @app.get("/api/funds/{code}/analysis")
 def get_fund_analysis(
     code: str,
-    range: str = Query("1Y", pattern="^(3M|6M|1Y|2Y|3Y)$"),
+    range: str = Query("1Y", pattern="^(1W|2W|1M|3M|6M|1Y|2Y|3Y)$"),
     refresh: bool = False,
 ) -> dict[str, Any]:
     full = _get_analysis(code, refresh=refresh)
-    range_days = {"3M": 68, "6M": 135, "1Y": 265, "2Y": 520, "3Y": 1000}.get(range, 265)
+    range_days = {"1W": 7, "2W": 14, "1M": 23, "3M": 65, "6M": 130, "1Y": 265, "2Y": 520, "3Y": 1000}.get(range, 265)
     sliced_series = full.series[-range_days:] if len(full.series) > range_days else full.series
 
     payload = full.model_dump(exclude={"walk_forward_nav"})

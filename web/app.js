@@ -65,16 +65,35 @@
     });
   }
 
+  const RANGE_POINTS = {
+    "1W": 7,
+    "2W": 14,
+    "1M": 23,
+    "3M": 65,
+    "6M": 130,
+    "1Y": 265,
+    "3Y": 1000,
+  };
+
+  function getVisibleSeries() {
+    const ser = (state.analysis && state.analysis.series) || [];
+    const cap = RANGE_POINTS[state.range] || 265;
+    return ser.length > cap ? ser.slice(-cap) : ser;
+  }
+
   async function selectFund(code, refresh = false) {
     state.currentCode = code;
+    state.hoverIdx = -1;
     renderFundPills();
     $("btnExportCsv").href = `/api/export/${encodeURIComponent(code)}?format=csv`;
     $("btnExportMd").href = `/api/export/${encodeURIComponent(code)}?format=md`;
     setStatus(`กำลังคำนวณ Pre-NAV สำหรับ ${code}...`);
     try {
+      const apiRange = state.range === "3Y" ? "3Y" : "1Y";
       const data = await apiJson(
-        `/api/funds/${encodeURIComponent(code)}/analysis?range=${state.range}&refresh=${refresh}`
+        `/api/funds/${encodeURIComponent(code)}/analysis?range=${apiRange}&refresh=${refresh}`
       );
+      state.fetchedRange = apiRange;
       state.analysis = data;
       $("btLag").value = String(data.fund.typical_nav_lag_days || 2);
       renderAnalysis();
@@ -84,6 +103,79 @@
     } catch (err) {
       setStatus(`เกิดข้อผิดพลาด: ${err.message}`);
     }
+  }
+
+  function renderGapTable() {
+    const a = state.analysis;
+    if (!a || !a.series || !a.series.length) return;
+    const attr = a.attribution;
+    const ser = a.series;
+    let lastOffIdx = -1;
+    for (let i = ser.length - 1; i >= 0; i--) {
+      if (ser[i].official_nav != null) {
+        lastOffIdx = i;
+        break;
+      }
+    }
+    if (lastOffIdx < 0) lastOffIdx = Math.max(0, ser.length - 1);
+    const rows = ser.slice(lastOffIdx);
+    const baseNav = attr.official_nav || rows[0].estimated_nav || 1;
+    $("gapSub").textContent =
+      attr.unannounced_days > 0
+        ? `รอประกาศ ${attr.unannounced_days} วันทำการ (${attr.official_date} → ${attr.layer2_date})`
+        : `อัปเดตถึงวันประกาศล่าสุด (${attr.official_date})`;
+
+    const layerBadge = {
+      official: '<span class="badge badge-blue">Official (ประกาศแล้ว)</span>',
+      master_bridge: '<span class="badge badge-slate">Layer 1 (Master+FX)</span>',
+      holdings_nowcast: '<span class="badge badge-amber">Layer 2 (Holdings)</span>',
+      intraday_futures: '<span class="badge badge-amber">Layer 2+ (Futures)</span>',
+    };
+
+    $("gapBody").innerHTML = rows
+      .map((p, idx) => {
+        const isLast = idx === rows.length - 1 && p.official_nav == null;
+        const prev = idx > 0 ? rows[idx - 1] : lastOffIdx > 0 ? ser[lastOffIdx - 1] : null;
+        const dayRet =
+          p.daily_return_pct != null
+            ? p.daily_return_pct
+            : prev && prev.estimated_nav > 0
+            ? (p.estimated_nav / prev.estimated_nav - 1) * 100
+            : null;
+        const dayThb = prev ? p.estimated_nav - prev.estimated_nav : null;
+        const cumPct = baseNav > 0 ? (p.estimated_nav / baseNav - 1) * 100 : 0;
+        const cumThb = p.estimated_nav - baseNav;
+        const dayCls = dayRet == null ? "" : dayRet >= 0 ? "text-pos" : "text-neg";
+        const cumCls = cumPct >= 0 ? "text-pos" : "text-neg";
+        const dayTxt =
+          idx === 0
+            ? dayRet != null
+              ? `<span class="${dayCls}">${fmtSigned(dayRet, 2)}</span>`
+              : "-"
+            : `<span class="${dayCls}">${fmtSigned(dayRet, 2)}</span> <span style="color:var(--ink-muted)">(${fmtSigned(dayThb, 4, " ฿")})</span>`;
+        const cumTxt =
+          idx === 0
+            ? '<span style="color:var(--ink-muted)">ฐานเปรียบเทียบ (T+0)</span>'
+            : `<span class="${cumCls}">${fmtSigned(cumPct, 2)}</span> <span style="color:var(--ink-muted)">(${fmtSigned(cumThb, 4, " ฿")})</span>`;
+        const ciTxt =
+          p.official_nav == null && p.lower_ci != null
+            ? `${fmt(p.lower_ci, 2)}–${fmt(p.upper_ci, 2)}` +
+              (p.fx_rate != null ? ` <span style="color:var(--ink-muted)">· FX ${fmt(p.fx_rate, 2)}</span>` : "")
+            : p.fx_rate != null
+            ? `<span style="color:var(--ink-muted)">FX ${fmt(p.fx_rate, 2)}</span>`
+            : "-";
+        return `
+          <tr${isLast ? ' style="background:rgba(217,119,6,0.08)"' : ""}>
+            <td class="mono" style="font-weight:${isLast ? 700 : 600}">${p.date}</td>
+            <td>${layerBadge[p.source_layer] || layerBadge.holdings_nowcast}</td>
+            <td class="num mono" style="font-weight:${isLast ? 700 : 600}">${fmt(p.estimated_nav, 4)}</td>
+            <td class="num mono">${dayTxt}</td>
+            <td class="num mono">${cumTxt}</td>
+            <td class="num mono">${ciTxt}</td>
+          </tr>
+        `;
+      })
+      .join("");
   }
 
   function renderAnalysis() {
@@ -96,6 +188,11 @@
 
     $("metaFundName").textContent = `${f.code} — ${f.name_th}`;
     $("metaMasterInfo").textContent = ` | บลจ. ${f.amc} • กองทุนหลัก: ${f.master_name} (${f.master_yahoo}) • Hedge ~${acc.implied_fx_hedge_pct.toFixed(1)}% • Cut-off ${f.cutoff_time_bkk} น.`;
+    const hStatus = acc.model_health_status || "healthy";
+    const hLbl = acc.model_health_label_th || "แม่นยำปกติ";
+    $("metaHealthBadge").className = `badge badge-health-${hStatus}`;
+    $("metaHealthBadge").textContent = `${hStatus === "healthy" ? "✓" : "⚠"} ${hLbl}`;
+    $("metaHealthBadge").title = acc.model_health_note_th || "";
 
     // KPI 1: Official
     $("kpiOfficialDate").textContent = attr.official_date;
@@ -170,6 +267,7 @@
       .join("");
 
     $("holdingsSubtitle").textContent = `สัดส่วน ณ ${f.holdings_as_of || "-"} | อ้างอิง ${attr.master_date} → ${attr.layer2_date}`;
+    renderGapTable();
     renderHoldingsTable();
     renderAccuracyTab();
     drawMainChart();
@@ -363,6 +461,19 @@
   // Accuracy Tab
   function renderAccuracyTab() {
     const acc = state.analysis.accuracy;
+    const f = state.analysis.fund;
+    const hStatus = acc.model_health_status || "healthy";
+    const hLbl = acc.model_health_label_th || "แม่นยำปกติ";
+    if ($("accHealthBanner")) {
+      $("accHealthBanner").innerHTML = `
+        <div>
+          <strong>Model Health &amp; Drift Monitor:</strong>
+          <span class="badge badge-health-${hStatus}" style="margin:0 6px">${hStatus === "healthy" ? "✓" : "⚠"} ${hLbl}</span>
+          <span>${acc.model_health_note_th || ""}</span>
+        </div>
+        <div class="mono">Holdings ณ ${f.holdings_as_of || "-"}</div>
+      `;
+    }
     $("accGrid").innerHTML = `
       <div class="mini-stat"><div class="mini-stat-label">Layer 1 R² (Master+FX → ไทย)</div><div class="mini-stat-val mono text-pos">${acc.layer1_r2.toFixed(4)}</div></div>
       <div class="mini-stat"><div class="mini-stat-label">Layer 1 MAE / ทิศทางแม่นยำ</div><div class="mini-stat-val mono">${acc.layer1_mae_pct.toFixed(3)}% <span style="font-size:13px;color:var(--ink-muted)">(${acc.layer1_directional_acc_pct.toFixed(1)}%)</span></div></div>
@@ -389,6 +500,13 @@
     drawScatterChart();
   }
 
+  const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  function fmtThaiShort(iso) {
+    const m = parseInt(iso.slice(5, 7), 10) - 1;
+    const d = parseInt(iso.slice(8, 10), 10);
+    return `${d} ${TH_MONTHS[m] || iso.slice(5, 7)}`;
+  }
+
   // Canvas helpers
   function setupCanvas(canvas) {
     const rect = canvas.parentElement.getBoundingClientRect();
@@ -404,19 +522,20 @@
 
   function drawMainChart() {
     const a = state.analysis;
-    if (!a || !a.series || a.series.length < 2) return;
+    const pts = getVisibleSeries();
+    if (!a || pts.length < 2) return;
     const canvas = $("mainChart");
     const { ctx, w, h } = setupCanvas(canvas);
-    const pts = a.series;
     const z = a.zone;
 
-    const showEma20 = $("chkEma20").checked;
-    const showEma50 = $("chkEma50").checked;
-    const showEma200 = $("chkEma200").checked;
-    const showBb = $("chkBb").checked;
+    const isDetailed = pts.length <= 15;
+    const showEma20 = $("chkEma20").checked && pts.length > 15;
+    const showEma50 = $("chkEma50").checked && pts.length > 15;
+    const showEma200 = $("chkEma200").checked && pts.length > 15;
+    const showBb = $("chkBb").checked && pts.length > 15;
     const showZones = $("chkZones").checked;
 
-    const pad = { l: 58, r: 34, t: 16, b: 28 };
+    const pad = { l: 58, r: 30, t: 22, b: 30 };
     const cw = w - pad.l - pad.r;
     const ch = h - pad.t - pad.b;
 
@@ -428,14 +547,12 @@
       if (showBb && p.bb_upper != null) vals.push(p.bb_upper, p.bb_lower);
       if (showEma200 && p.ema_200 != null) vals.push(p.ema_200);
     });
-    if (showZones) {
-      vals.push(z.deep_value_price, z.take_profit_price);
-    }
     let minV = Math.min(...vals);
     let maxV = Math.max(...vals);
-    const span = maxV - minV || 1;
-    minV -= span * 0.05;
-    maxV += span * 0.05;
+    const span = maxV - minV || 0.01;
+    minV -= span * 0.08;
+    maxV += span * 0.11;
+    const yDec = span < 0.8 ? 3 : 2;
 
     const xOf = (i) => pad.l + (i / (pts.length - 1)) * cw;
     const yOf = (v) => pad.t + ((maxV - v) / (maxV - minV)) * ch;
@@ -446,7 +563,7 @@
     if (showZones) {
       const yBuyTop = Math.max(pad.t, yOf(z.buy_zone_high));
       const yBuyBot = Math.min(pad.t + ch, yOf(z.deep_value_price));
-      if (yBuyBot > yBuyTop) {
+      if (yBuyBot > yBuyTop && yBuyTop < pad.t + ch && yBuyBot > pad.t) {
         ctx.fillStyle = "rgba(4, 120, 87, 0.09)";
         ctx.fillRect(pad.l, yBuyTop, cw, yBuyBot - yBuyTop);
       }
@@ -470,15 +587,26 @@
       ctx.moveTo(pad.l, y);
       ctx.lineTo(w - pad.r, y);
       ctx.stroke();
-      ctx.fillText(v.toFixed(2), pad.l - 6, y + 4);
+      ctx.fillText(v.toFixed(yDec), pad.l - 6, y + 4);
     }
 
     // X labels
-    const xTicks = Math.min(6, pts.length);
-    for (let k = 0; k < xTicks; k++) {
-      const idx = Math.floor((k * (pts.length - 1)) / Math.max(1, xTicks - 1));
-      ctx.textAlign = k === 0 ? "left" : k === xTicks - 1 ? "right" : "center";
-      ctx.fillText(pts[idx].date.slice(2), xOf(idx), h - 8);
+    ctx.font = isDetailed ? "11px 'IBM Plex Sans Thai', sans-serif" : "11px 'JetBrains Mono', monospace";
+    if (isDetailed) {
+      const stepX = cw < 420 && pts.length > 8 ? 2 : 1;
+      pts.forEach((p, idx) => {
+        if (idx === 0 || idx === pts.length - 1 || idx % stepX === 0) {
+          ctx.textAlign = idx === 0 ? "left" : idx === pts.length - 1 ? "right" : "center";
+          ctx.fillText(fmtThaiShort(p.date), xOf(idx), h - 8);
+        }
+      });
+    } else {
+      const xTicks = Math.min(6, pts.length);
+      for (let k = 0; k < xTicks; k++) {
+        const idx = Math.floor((k * (pts.length - 1)) / Math.max(1, xTicks - 1));
+        ctx.textAlign = k === 0 ? "left" : k === xTicks - 1 ? "right" : "center";
+        ctx.fillText(pts.length <= 35 ? fmtThaiShort(pts[idx].date) : pts[idx].date.slice(2), xOf(idx), h - 8);
+      }
     }
 
     // Bollinger shaded + lines
@@ -530,13 +658,14 @@
     }
 
     // Unannounced Bridge CI cone + dashed amber line
-    if (lastOffIdx >= 0 && lastOffIdx < pts.length - 1) {
+    if (lastOffIdx < pts.length - 1) {
+      const startI = Math.max(0, lastOffIdx);
       ctx.beginPath();
-      for (let i = lastOffIdx; i < pts.length; i++) {
+      for (let i = startI; i < pts.length; i++) {
         const yUp = yOf(pts[i].upper_ci ?? pts[i].estimated_nav);
-        i === lastOffIdx ? ctx.moveTo(xOf(i), yUp) : ctx.lineTo(xOf(i), yUp);
+        i === startI ? ctx.moveTo(xOf(i), yUp) : ctx.lineTo(xOf(i), yUp);
       }
-      for (let i = pts.length - 1; i >= lastOffIdx; i--) {
+      for (let i = pts.length - 1; i >= startI; i--) {
         const yLo = yOf(pts[i].lower_ci ?? pts[i].estimated_nav);
         ctx.lineTo(xOf(i), yLo);
       }
@@ -546,16 +675,40 @@
 
       ctx.beginPath();
       ctx.setLineDash([5, 4]);
-      for (let i = lastOffIdx; i < pts.length; i++) {
+      for (let i = startI; i < pts.length; i++) {
         const x = xOf(i);
         const y = yOf(pts[i].estimated_nav);
-        i === lastOffIdx ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        i === startI ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       }
       ctx.strokeStyle = "#d97706";
       ctx.lineWidth = 2.5;
       ctx.stroke();
       ctx.setLineDash([]);
+    }
 
+    if (isDetailed) {
+      const lblStep = cw < 420 && pts.length > 8 ? 2 : 1;
+      pts.forEach((p, idx) => {
+        const cx = xOf(idx);
+        const cy = yOf(p.estimated_nav);
+        const isEst = p.official_nav == null;
+        ctx.beginPath();
+        ctx.arc(cx, cy, isEst ? 4.5 : 3.8, 0, Math.PI * 2);
+        ctx.fillStyle = isEst ? "#d97706" : "#1d4ed8";
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        if (idx === 0 || idx === pts.length - 1 || idx % lblStep === 0) {
+          ctx.fillStyle = isEst ? "#b45309" : "#0f172a";
+          ctx.font = "600 10px 'JetBrains Mono', monospace";
+          ctx.textAlign = idx === 0 ? "left" : idx === pts.length - 1 ? "right" : "center";
+          const ty = cy - 9 < pad.t + 10 ? cy + 16 : cy - 8;
+          ctx.fillText(p.estimated_nav.toFixed(yDec === 3 ? 3 : 2), cx, ty);
+        }
+      });
+    } else if (lastOffIdx >= 0 && lastOffIdx < pts.length - 1) {
       // Endpoint markers
       pts.slice(lastOffIdx).forEach((p, k) => {
         const idx = lastOffIdx + k;
@@ -596,19 +749,20 @@
   function bindMainChartEvents() {
     const canvas = $("mainChart");
     const tip = $("mainTooltip");
-    canvas.addEventListener("mousemove", (e) => {
-      if (!state.analysis || !state.analysis.series.length) return;
+    function showMainTipAt(clientX) {
+      const pts = getVisibleSeries();
+      if (!state.analysis || !pts.length) return;
       const rect = canvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
+      const x = clientX - rect.left;
       const padL = 58;
-      const padR = 34;
+      const padR = 30;
       const cw = rect.width - padL - padR;
-      const ratio = Math.max(0, Math.min(1, (x - padL) / cw));
-      const idx = Math.round(ratio * (state.analysis.series.length - 1));
+      const ratio = Math.max(0, Math.min(1, (x - padL) / Math.max(1, cw)));
+      const idx = Math.round(ratio * (pts.length - 1));
       state.hoverIdx = idx;
       drawMainChart();
 
-      const p = state.analysis.series[idx];
+      const p = pts[idx];
       const layerMap = {
         official: "Official NAV",
         master_bridge: "Layer 1 (Master+FX)",
@@ -620,13 +774,21 @@
         <div class="mono" style="font-weight:700;margin-bottom:3px">${p.date} (${layerMap[p.source_layer] || p.source_layer})</div>
         <div>NAV: <strong class="mono">${fmt(p.estimated_nav, 4)} ฿</strong> ${p.daily_return_pct != null ? `(${fmtSigned(p.daily_return_pct, 2)})` : ""}</div>
         ${p.official_nav == null && p.lower_ci != null ? `<div style="color:#fcd34d">95% CI: ${fmt(p.lower_ci, 3)} – ${fmt(p.upper_ci, 3)}</div>` : ""}
+        ${p.fx_rate != null ? `<div>FX USD/THB: <span class="mono">${fmt(p.fx_rate, 2)}</span></div>` : ""}
         <div>Drawdown: <span class="mono">${p.drawdown_pct != null ? p.drawdown_pct.toFixed(2) + "%" : "-"}</span> | RSI: <span class="mono">${p.rsi_14 != null ? p.rsi_14.toFixed(1) : "-"}</span></div>
         <div>Zone Score: <strong class="mono">${p.buy_score != null ? p.buy_score.toFixed(1) : "-"}</strong> (${p.zone_label || "-"})</div>
       `;
       const leftPos = x + 16 + 225 > rect.width ? x - 230 : x + 16;
       tip.style.left = `${Math.max(8, leftPos)}px`;
       tip.style.top = `14px`;
-    });
+    }
+    canvas.addEventListener("mousemove", (e) => showMainTipAt(e.clientX));
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches[0]) showMainTipAt(e.touches[0].clientX);
+    }, { passive: true });
+    canvas.addEventListener("touchmove", (e) => {
+      if (e.touches && e.touches[0]) showMainTipAt(e.touches[0].clientX);
+    }, { passive: true });
     canvas.addEventListener("mouseleave", () => {
       state.hoverIdx = -1;
       tip.style.display = "none";
@@ -763,9 +925,17 @@
     $("rangeSeg").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-range]");
       if (!btn) return;
-      state.range = btn.dataset.range;
+      const nextRange = btn.dataset.range;
+      const prevFetched = state.fetchedRange || "1Y";
+      state.range = nextRange;
+      state.hoverIdx = -1;
+      $("mainTooltip").style.display = "none";
       document.querySelectorAll("#rangeSeg .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      selectFund(state.currentCode);
+      if (!state.analysis || (nextRange === "3Y" && prevFetched !== "3Y")) {
+        selectFund(state.currentCode);
+      } else {
+        drawMainChart();
+      }
     });
 
     ["chkEma20", "chkEma50", "chkEma200", "chkBb", "chkZones"].forEach((id) => {

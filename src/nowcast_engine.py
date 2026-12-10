@@ -94,8 +94,9 @@ def analyze_fund(
     fund_code: str,
     range_str: str = "3Y",
     force_refresh: bool = False,
+    fund_override: Optional[FundConfig] = None,
 ) -> FundAnalysis:
-    fund = get_fund_config(fund_code)
+    fund = fund_override or get_fund_config(fund_code)
 
     # 1. Fetch official Thai fund NAV history from Finnomena
     nav_payload = fetch_finnomena_nav_history(fund.fund_id, range_str=range_str, force_refresh=force_refresh)
@@ -456,12 +457,84 @@ def analyze_fund(
     fut_bkk_date = str((fut_obj or {}).get("overnight_bkk_date") or "")
     l2_date = max(latest_market_date, fx_latest_date, fut_bkk_date) if has_layer2 else layer1_date
 
-    total_sigma = math.sqrt((sigma_l1 * math.sqrt(max(1, unannounced_steps + (1 if has_layer2 else 0)))) ** 2 + (sigma_l2 if has_layer2 else 0.0) ** 2)
+    mid_market_dates: list[str] = []
+    if has_layer2 and l2_date > latest_master_date:
+        mid_market_dates = sorted(
+            {
+                d
+                for sym in ([h.symbol for h in fund.holdings] + [p.symbol for p in fund.proxy_basket])
+                for d in (yahoo_data.get(sym) or {}).get("bars", {}).keys()
+                if latest_master_date < d < l2_date
+            }
+        )
+
+    total_l2_steps = len(mid_market_dates) + (1 if has_layer2 else 0)
+    total_sigma = math.sqrt((sigma_l1 * math.sqrt(max(1, unannounced_steps + total_l2_steps))) ** 2 + (sigma_l2 if has_layer2 else 0.0) ** 2)
     l2_band = 1.96 * total_sigma
     layer2_lower = layer2_nav * (1.0 - l2_band)
     layer2_upper = layer2_nav * (1.0 + l2_band)
 
     if has_layer2:
+        # Break out intermediate Layer 2 trading days between latest_master_date and l2_date
+        for mid_idx, d_mid in enumerate(mid_market_dates, start=1):
+            if d_mid <= points[-1].date:
+                continue
+            mid_bottom_up = 0.0
+            for item_cfg in list(fund.holdings) + list(fund.proxy_basket):
+                obj_mid = yahoo_data.get(item_cfg.symbol)
+                if not obj_mid or not obj_mid.get("bars"):
+                    continue
+                bars_mid = obj_mid["bars"]
+                p0_res = _price_on_or_before(bars_mid, latest_master_date)
+                p1_res = _price_on_or_before(bars_mid, d_mid)
+                if not p0_res or not p1_res or p0_res[1] <= 0:
+                    continue
+                loc_r = (p1_res[1] / p0_res[1]) - 1.0
+                fx_r_mid = 0.0
+                if item_cfg.fx_pair and item_cfg.fx_pair in yahoo_data and yahoo_data[item_cfg.fx_pair].get("bars"):
+                    fbars_mid = yahoo_data[item_cfg.fx_pair]["bars"]
+                    fl2_res = _price_on_or_before(fbars_mid, latest_master_date)
+                    fmid_res = _price_on_or_before(fbars_mid, d_mid)
+                    if fl2_res and fmid_res and fl2_res[1] > 0 and fmid_res[1] > 0:
+                        mult_mid = (fmid_res[1] / fl2_res[1]) if item_cfg.fx_direction == 1 else (fl2_res[1] / fmid_res[1])
+                        fx_r_mid = mult_mid - 1.0
+                usd_r_mid = (1.0 + loc_r) * (1.0 + fx_r_mid) - 1.0
+                mid_bottom_up += (item_cfg.weight_pct / 100.0) * usd_r_mid
+
+            if fund.valuation_style == "luxembourg_cet":
+                mid_clock_ret, _ = _compute_clock_bridge(
+                    fund, master_bars, yahoo_data, latest_master_date, d_mid
+                )
+                mid_master_blended = (
+                    0.60 * mid_bottom_up + 0.40 * mid_clock_ret
+                    if mid_clock_ret is not None
+                    else mid_bottom_up
+                )
+            else:
+                mid_master_blended = mid_bottom_up
+
+            fx_mid_res = _price_on_or_before(fx_bars, d_mid)
+            fx_mid_px = fx_mid_res[1] if fx_mid_res else fx_at_master
+            mid_fx_ret = (fx_mid_px / fx_at_master - 1.0) if fx_at_master > 0 else 0.0
+            mid_thai_ret = alpha_l1 + beta_master * mid_master_blended + beta_fx * mid_fx_ret
+            mid_nav = layer1_nav * (1.0 + mid_thai_ret)
+
+            mid_sigma = math.sqrt((sigma_l1 * math.sqrt(max(1, unannounced_steps + mid_idx))) ** 2 + sigma_l2 ** 2)
+            mid_band = 1.96 * mid_sigma
+            points.append(
+                DailyPoint(
+                    date=d_mid,
+                    official_nav=None,
+                    estimated_nav=round(mid_nav, 4),
+                    lower_ci=round(mid_nav * (1.0 - mid_band), 4),
+                    upper_ci=round(mid_nav * (1.0 + mid_band), 4),
+                    source_layer="holdings_nowcast",
+                    master_nav=round(master_nav_latest * (1.0 + mid_master_blended), 4),
+                    fx_rate=round(fx_mid_px, 4),
+                )
+            )
+            wf_nav[d_mid] = mid_nav
+
         # Avoid colliding with bridge date if FX updated same date
         pt_date = l2_date if l2_date > points[-1].date else points[-1].date
         layer_tag = "intraday_futures" if (has_l2_futures and not has_l2_equity) else "holdings_nowcast"
@@ -622,6 +695,28 @@ def analyze_fund(
         waterfall_steps=waterfall,
     )
 
+    holdings_age_days: Optional[int] = None
+    if getattr(fund, "holdings_as_of", None):
+        try:
+            h_dt = datetime.date.fromisoformat(str(fund.holdings_as_of)[:10])
+            holdings_age_days = max(0, (datetime.datetime.now(datetime.UTC).date() - h_dt).days)
+        except ValueError:
+            holdings_age_days = None
+
+    age_txt = f" • พอร์ตอัปเดต {holdings_age_days} วันก่อน" if holdings_age_days is not None else ""
+    if l2_5d_corr < 0.70 or l2_1d_mae > 1.25 or l1_r2 < 0.75:
+        health_status = "drift"
+        health_label_th = "พอร์ตอาจคลาดเคลื่อน (Drift)"
+        health_note_th = f"สัญญาณ Drift สูง (L2 5D Corr {l2_5d_corr:.3f}, 1D MAE {l2_1d_mae:.2f}%, L1 R² {l1_r2:.3f}){age_txt}"
+    elif l2_5d_corr < 0.85 or l2_1d_mae > 0.75 or (holdings_age_days is not None and holdings_age_days > 45):
+        health_status = "warning"
+        health_label_th = "เฝ้าระวัง Drift / ข้อมูลเริ่มเก่า"
+        health_note_th = f"ติดตามความแม่นยำใกล้ชิด (L2 5D Corr {l2_5d_corr:.3f}, 1D MAE {l2_1d_mae:.2f}%){age_txt}"
+    else:
+        health_status = "healthy"
+        health_label_th = "แม่นยำปกติ"
+        health_note_th = f"L2 5D Corr {l2_5d_corr:.3f} • 1D MAE {l2_1d_mae:.2f}% • L1 R² {l1_r2:.3f}{age_txt}"
+
     accuracy = AccuracyMetrics(
         layer1_r2=round(l1_r2, 4),
         layer1_mae_pct=round(l1_mae_pct, 3),
@@ -636,6 +731,10 @@ def analyze_fund(
         layer2_5d_corr=round(l2_5d_corr, 4),
         layer2_5d_mae_pct=round(l2_5d_mae, 3),
         sample_days=eval_n,
+        model_health_status=health_status,
+        model_health_label_th=health_label_th,
+        model_health_note_th=health_note_th,
+        holdings_age_days=holdings_age_days,
         scatter_points=scatter_points,
         recent_validation_rows=recent_validation_rows,
     )
@@ -889,13 +988,13 @@ def _compute_clock_bridge(
     resid = y_arr - (X_arr @ beta)
     sigma_l2 = float(np.std(resid))
 
-    # Step through market dates strictly > latest_master_date
+    # Step through market dates strictly > latest_master_date up to latest_market_date
     all_dates = sorted(
         {
             d
             for sym, _, _, _, _ in items
             for d in yahoo_data[sym]["bars"].keys()
-            if d > latest_master_date
+            if latest_master_date < d <= latest_market_date
         }
     )
     if not all_dates:

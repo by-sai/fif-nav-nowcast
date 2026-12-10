@@ -1,0 +1,56 @@
+name: Weekly Holdings Auto-Sync
+
+on:
+  schedule:
+    # 08:00 AM Bangkok (UTC+7) every Sunday
+    - cron: "0 1 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync-holdings:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Sync Top Holdings with Accuracy Guardrail
+        run: python scripts/sync_holdings.py --apply
+
+      - name: Run Engine & Guardrail Tests
+        run: pytest -v tests/test_engine.py
+
+      - name: Commit updated holdings config if changed
+        id: commit_cfg
+        run: |
+          if git diff --quiet config/funds.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No changes to config/funds.json"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add config/funds.json
+            git commit -m "chore(holdings): weekly Yahoo topHoldings sync ($(date -u +%Y-%m-%d)) [skip ci]"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger GitHub Pages Rebuild
+        if: steps.commit_cfg.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run daily-pages.yml

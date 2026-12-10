@@ -142,3 +142,93 @@ def test_fastapi_endpoints():
     r_csv = client.get("/api/export/B-INNOTECH?format=csv")
     assert r_csv.status_code == 200
     assert "estimated_nav" in r_csv.text
+
+
+def test_sync_holdings_normalizer_rescaler_and_guardrail():
+    from scripts.sync_holdings import (
+        normalize_holding_candidates,
+        passes_accuracy_guardrail,
+        rescale_proxy_basket,
+        validate_holding_bars,
+    )
+    from src.models import AccuracyMetrics
+
+    kr = normalize_holding_candidates("005930.KQ", default_region="Asia")
+    assert kr[0] == "005930.KS" and "005930.KQ" in kr
+
+    hk = normalize_holding_candidates("03968", default_region="Asia")
+    assert hk[0] == "3968.HK"
+
+    brk = normalize_holding_candidates("BRK.B")
+    assert brk[0] == "BRK-B"
+
+    ash = normalize_holding_candidates("600183", default_region="Asia")
+    assert ash[0] == "600183.SS"
+
+    # Rejects unadjusted split spike >= 80% in 1D
+    import datetime as _dt
+
+    base_d = _dt.date(2026, 1, 1)
+    good_bars = {
+        (base_d + _dt.timedelta(days=i)).isoformat(): {"close": 100.0 + 0.1 * i}
+        for i in range(130)
+    }
+    assert validate_holding_bars("GOOD", good_bars)[0] is True
+
+    bad_bars = dict(good_bars)
+    jump_d = (base_d + _dt.timedelta(days=100)).isoformat()
+    bad_bars[jump_d] = {"close": 250.0}
+    assert validate_holding_bars("SPLIT", bad_bars)[0] is False
+
+    # Rescale proxy basket so holdings + proxies == equity_exposure_pct
+    rescaled = rescale_proxy_basket(
+        holdings_weight_sum=43.1,
+        equity_exposure_pct=96.67,
+        existing_proxies=[
+            {"symbol": "IXN", "weight_pct": 36.0},
+            {"symbol": "SOXX", "weight_pct": 13.0},
+            {"symbol": "KWEB", "weight_pct": 7.3},
+        ],
+    )
+    assert round(43.1 + sum(p["weight_pct"] for p in rescaled), 2) == pytest.approx(96.67, abs=0.01)
+
+    base_acc = AccuracyMetrics(
+        layer1_r2=0.96,
+        layer1_mae_pct=0.20,
+        layer1_rmse_pct=0.25,
+        layer1_directional_acc_pct=94.0,
+        implied_fx_hedge_pct=75.0,
+        beta_master=0.98,
+        beta_fx=0.25,
+        alpha_daily_bps=0.5,
+        layer2_1d_r2=0.80,
+        layer2_1d_mae_pct=0.35,
+        layer2_5d_corr=0.92,
+        layer2_5d_mae_pct=0.60,
+        sample_days=120,
+    )
+    assert passes_accuracy_guardrail(base_acc, base_acc.model_copy(update={"layer2_5d_corr": 0.93}))[0] is True
+    assert passes_accuracy_guardrail(base_acc, base_acc.model_copy(update={"layer2_5d_corr": 0.85}))[0] is False
+    assert passes_accuracy_guardrail(base_acc, base_acc.model_copy(update={"layer2_5d_corr": 0.65}))[0] is False
+    assert passes_accuracy_guardrail(base_acc, base_acc.model_copy(update={"layer2_1d_mae_pct": 0.60}))[0] is False
+
+
+def test_multiday_layer2_breakdown_and_model_health():
+    for code in ("B-INNOTECH", "K-ATECH"):
+        res = analyze_fund(code)
+        assert res.accuracy.model_health_status in {"healthy", "warning", "drift"}
+        assert len(res.accuracy.model_health_label_th) > 0
+        dates = [p.date for p in res.series]
+        assert dates == sorted(dates)
+        assert len(dates) == len(set(dates))
+        unann = [p for p in res.series if p.official_nav is None]
+        assert len(unann) == res.attribution.unannounced_days
+        for p in unann:
+            assert p.estimated_nav > 0
+            assert p.lower_ci <= p.estimated_nav <= p.upper_ci
+
+    client = TestClient(app)
+    r_1w = client.get("/api/funds/B-INNOTECH/analysis?range=1W")
+    assert r_1w.status_code == 200
+    assert len(r_1w.json()["series"]) == 7
+

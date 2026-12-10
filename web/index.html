@@ -35,6 +35,7 @@
       <div>
         <strong id="metaFundName">B-INNOTECH</strong>
         <span id="metaMasterInfo">กำลังโหลดข้อมูล...</span>
+        <span id="metaHealthBadge" class="badge badge-health-healthy" style="margin-left:6px">-</span>
       </div>
       <div id="statusMsg" class="status-msg mono">Loading...</div>
     </section>
@@ -85,12 +86,38 @@
       </article>
     </section>
 
+    <!-- Unannounced Daily Pre-NAV Breakdown Table -->
+    <section id="gapSection" class="card" aria-label="ตารางไล่เรียง Pre-NAV รายวัน">
+      <div class="chart-header" style="margin-bottom:8px">
+        <h2 class="chart-title">ตารางไล่เรียง Pre-NAV รายวัน (ช่องว่าง Official NAV &rarr; วันล่าสุด)</h2>
+        <span id="gapSub" class="badge badge-slate mono">-</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>วันที่</th>
+              <th>ชั้นข้อมูล (Layer)</th>
+              <th class="num">Pre-NAV (฿)</th>
+              <th class="num">เปลี่ยนแปลงรายวัน</th>
+              <th class="num">สะสมจาก Official</th>
+              <th class="num">95% CI / ค่าเงิน</th>
+            </tr>
+          </thead>
+          <tbody id="gapBody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Main Interactive Price & Zone Chart -->
     <section class="card" aria-label="กราฟราคาและโซนซื้อขาย">
       <div class="chart-header">
         <h2 class="chart-title">กราฟ NAV ทางการ + ช่วงคาดการณ์ล่วงหน้า (Pre-NAV Bridge) &amp; โซนราคา</h2>
         <div class="chart-controls">
           <div id="rangeSeg" class="seg-group" role="group" aria-label="ช่วงเวลา">
+            <button type="button" class="seg-btn" data-range="1W">1W</button>
+            <button type="button" class="seg-btn" data-range="2W">2W</button>
+            <button type="button" class="seg-btn" data-range="1M">1M</button>
             <button type="button" class="seg-btn" data-range="3M">3M</button>
             <button type="button" class="seg-btn" data-range="6M">6M</button>
             <button type="button" class="seg-btn active" data-range="1Y">1Y</button>
@@ -298,6 +325,7 @@
 
       <!-- TAB 3: Accuracy & FX Audit -->
       <div id="tab-accuracy" class="tab-panel" style="padding-top:14px">
+        <div id="accHealthBanner" class="edge-banner" style="margin-bottom:12px"></div>
         <div id="accGrid" class="acc-grid"></div>
 
         <div class="split-2">

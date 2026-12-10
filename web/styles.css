@@ -799,4 +799,23 @@ th.sortable:hover {
     grid-template-columns: 1fr;
     gap: 4px;
   }
+  .seg-group {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}
+
+.badge-health-healthy {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+.badge-health-warning {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.badge-health-drift {
+  background: var(--crimson-soft);
+  color: var(--crimson);
 }

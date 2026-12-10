@@ -65,11 +65,8 @@ def build_bundle(force_refresh: bool = False) -> dict:
             }
         )
 
-        # Retain 1Y (~260 pts): sparse for earlier window, full daily resolution for latest 45 days + bridge
-        raw_1y = an.series[-260:]
-        older = raw_1y[:-45:4] if len(raw_1y) > 45 else []
-        recent = raw_1y[-45:]
-        chosen = list(older) + list(recent)
+        # Retain full daily 1Y resolution (~260 pts) for 1W/2W/1M/3M/6M/1Y zoom
+        chosen = an.series[-260:]
 
         layer_idx = {
             "official": 0,
@@ -80,8 +77,8 @@ def build_bundle(force_refresh: bool = False) -> dict:
         series_compact = [
             [
                 pt.date,
-                _r(pt.official_nav, 3),
-                _r(pt.estimated_nav, 3),
+                _r(pt.official_nav, 4),
+                _r(pt.estimated_nav, 4),
                 _r(pt.lower_ci, 3) if pt.official_nav is None else None,
                 _r(pt.upper_ci, 3) if pt.official_nav is None else None,
                 layer_idx.get(pt.source_layer, 0),
@@ -92,6 +89,7 @@ def build_bundle(force_refresh: bool = False) -> dict:
                 _r(pt.bb_upper, 2),
                 _r(pt.bb_lower, 2),
                 _r(pt.buy_score, 1),
+                _r(pt.fx_rate, 2),
             ]
             for pt in chosen
         ]
@@ -509,6 +507,21 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       color: var(--fg);
       font-size: 12px;
     }
+    .health-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      vertical-align: middle;
+    }
+    .health-healthy { background: rgba(4, 120, 87, 0.14); color: var(--success); border-color: rgba(4, 120, 87, 0.25); }
+    .health-warning { background: rgba(217, 119, 6, 0.15); color: var(--warning); border-color: rgba(217, 119, 6, 0.3); }
+    .health-drift { background: rgba(220, 38, 38, 0.14); color: var(--error); border-color: rgba(220, 38, 38, 0.3); }
+    .gap-table th, .gap-table td { padding: 7px 10px; font-size: 12px; }
     @media (max-width: 960px) {
       .kpi-grid, .acc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .two-col, .reasons-grid { grid-template-columns: 1fr; }
@@ -518,6 +531,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       .card { padding: 12px; }
       .header-actions, .fund-tabs { width: 100%; }
       .fund-tabs button { padding: 6px 10px; }
+      .btn-group { flex-wrap: wrap; max-width: 100%; }
       .kpi-grid, .acc-grid { grid-template-columns: 1fr; }
       .canvas-box { height: 260px; }
     }
@@ -529,7 +543,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <div class="title-area">
         <h1>FIF Pre-NAV Nowcast Dashboard</h1>
         <p id="subTitle" class="subtitle">กำลังโหลดข้อมูล...</p>
-        <p class="fresh-bar">ข้อมูลล่าสุด: <span id="snapBkk" class="mono">-</span> · อัปเดตอัตโนมัติ จ.–ศ. 09:30 / 14:30 / 15:00 น.</p>
+        <p class="fresh-bar">ข้อมูลล่าสุด: <span id="snapBkk" class="mono">-</span> · <span id="healthBadge" class="health-pill">-</span> · อัปเดตอัตโนมัติ จ.–ศ. 09:30 / 14:30 / 15:00 น.</p>
       </div>
       <div class="header-actions">
         <div id="fundTabs" class="fund-tabs"></div>
@@ -579,11 +593,36 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       </article>
     </section>
 
+    <section id="gapSection" class="card">
+      <div class="chart-head" style="padding-bottom:10px">
+        <h2>ตารางไล่เรียง Pre-NAV รายวัน (ช่องว่าง Official NAV → วันล่าสุด)</h2>
+        <span id="gapSub" class="pill mono">-</span>
+      </div>
+      <div class="tbl-wrap" style="margin-top:10px">
+        <table class="gap-table">
+          <thead>
+            <tr>
+              <th>วันที่</th>
+              <th>ชั้นข้อมูล (Layer)</th>
+              <th class="right">Pre-NAV (฿)</th>
+              <th class="right">เปลี่ยนแปลงรายวัน</th>
+              <th class="right">สะสมจาก Official</th>
+              <th class="right">95% CI / ค่าเงิน</th>
+            </tr>
+          </thead>
+          <tbody id="gapBody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="card">
       <div class="chart-head">
         <h2>กราฟ NAV ทางการ + Pre-NAV Bridge &amp; โซนซื้อขาย (ก่อน Cut-off 15:30 น.)</h2>
         <div class="chart-controls">
           <div id="tfBtns" class="btn-group">
+            <button type="button" data-tf="7">1W</button>
+            <button type="button" data-tf="14">2W</button>
+            <button type="button" data-tf="23">1M</button>
             <button type="button" data-tf="65">3M</button>
             <button type="button" data-tf="130">6M</button>
             <button type="button" data-tf="999" class="active">1Y</button>
@@ -704,6 +743,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
 
       <div id="panel-acc" class="panel-body hidden">
+        <div id="accHealthBanner" class="banner" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px"></div>
         <div id="accStats" class="acc-grid"></div>
         <div class="two-col">
           <div>
@@ -983,8 +1023,72 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .join("");
     }
 
+    function renderHealthBadge() {
+      const acc = curData().accuracy || {};
+      const st = acc.model_health_status || "healthy";
+      const lbl = acc.model_health_label_th || "แม่นยำปกติ";
+      const note = acc.model_health_note_th || "";
+      const badge = $("healthBadge");
+      if (badge) {
+        badge.className = `health-pill health-${st}`;
+        badge.textContent = (st === "healthy" ? "✓ " : "⚠ ") + lbl;
+        badge.title = note;
+      }
+    }
+
+    const GAP_LAYERS = [
+      { lbl: "Official (ประกาศแล้ว)", bg: "rgba(37,99,235,0.12)", fg: "var(--primary)" },
+      { lbl: "Layer 1 (กองทุนหลัก+FX)", bg: "rgba(100,116,139,0.14)", fg: "var(--fg)" },
+      { lbl: "Layer 2 (Top Holdings)", bg: "rgba(217,119,6,0.14)", fg: "var(--warning)" },
+      { lbl: "Layer 2+ (Overnight Futures)", bg: "rgba(217,119,6,0.22)", fg: "var(--warning)" },
+    ];
+
+    function renderGapTable() {
+      const d = curData();
+      const a = d.attribution;
+      const ser = d.series || [];
+      let lastOffIdx = -1;
+      for (let i = ser.length - 1; i >= 0; i--) {
+        if (ser[i][1] != null) { lastOffIdx = i; break; }
+      }
+      if (lastOffIdx < 0) lastOffIdx = Math.max(0, ser.length - 1);
+      const rows = ser.slice(lastOffIdx);
+      const baseNav = a.official_nav || (rows[0] ? rows[0][2] : 1);
+      $("gapSub").textContent = a.unannounced_days > 0
+        ? `รอประกาศ ${a.unannounced_days} วันทำการ (${a.official_date} → ${a.layer2_date})`
+        : `อัปเดตถึงวันประกาศล่าสุด (${a.official_date})`;
+      $("gapBody").innerHTML = rows.map((p, idx) => {
+        const isLast = idx === rows.length - 1 && p[1] == null;
+        const prev = idx > 0 ? rows[idx - 1] : (lastOffIdx > 0 ? ser[lastOffIdx - 1] : null);
+        const dayRet = p[6] != null ? p[6] : (prev && prev[2] > 0 ? (p[2] / prev[2] - 1) * 100 : null);
+        const dayThb = prev ? (p[2] - prev[2]) : null;
+        const cumPct = baseNav > 0 ? (p[2] / baseNav - 1) * 100 : 0;
+        const cumThb = p[2] - baseNav;
+        const dc = dayRet == null ? "var(--muted)" : dayRet >= 0 ? "var(--success)" : "var(--error)";
+        const cc = cumPct >= 0 ? "var(--success)" : "var(--error)";
+        const lm = GAP_LAYERS[p[5]] || GAP_LAYERS[2];
+        const dayTxt = idx === 0
+          ? (dayRet != null ? `<span style="color:${dc}">${fmtS(dayRet, 2)}</span>` : "-")
+          : `<span style="color:${dc};font-weight:700">${fmtS(dayRet, 2)}</span> <span style="color:var(--muted)">(${fmtS(dayThb, 4, " ฿")})</span>`;
+        const cumTxt = idx === 0
+          ? `<span style="color:var(--muted)">ฐานเปรียบเทียบ (T+0)</span>`
+          : `<span style="color:${cc};font-weight:700">${fmtS(cumPct, 2)}</span> <span style="color:var(--muted)">(${fmtS(cumThb, 4, " ฿")})</span>`;
+        const ciTxt = (p[1] == null && p[3] != null)
+          ? `${fmt(p[3], 2)}–${fmt(p[4], 2)}` + (p[13] != null ? ` <span style="color:var(--muted)">· FX ${fmt(p[13], 2)}</span>` : "")
+          : (p[13] != null ? `<span style="color:var(--muted)">FX ${fmt(p[13], 2)}</span>` : "-");
+        return `<tr${isLast ? ' style="background:rgba(217,119,6,0.08)"' : ""}><td class="mono" style="font-weight:${isLast ? 700 : 600}">${esc(p[0])}</td><td><span class="pill" style="background:${lm.bg};color:${lm.fg};border-color:transparent">${esc(lm.lbl)}</span></td><td class="right mono" style="font-weight:${isLast ? 700 : 600}">${fmt(p[2], 4)}</td><td class="right mono">${dayTxt}</td><td class="right mono">${cumTxt}</td><td class="right mono">${ciTxt}</td></tr>`;
+      }).join("");
+    }
+
     function renderAcc() {
+      const meta = curMeta();
       const acc = curData().accuracy;
+      const st = acc.model_health_status || "healthy";
+      const lbl = acc.model_health_label_th || "แม่นยำปกติ";
+      const hb = $("accHealthBanner");
+      if (hb) {
+        hb.innerHTML = `<div><strong>Model Health &amp; Drift Monitor:</strong> <span class="health-pill health-${st}">${esc((st === "healthy" ? "✓ " : "⚠ ") + lbl)}</span> <span style="margin-left:6px;color:var(--muted)">${esc(acc.model_health_note_th || "")}</span></div><div class="mono" style="font-size:12px;color:var(--muted)">Holdings ณ ${esc(meta.holdings_as_of)}</div>`;
+      }
       const cards = [
         ["Layer 1 Out-of-Sample R²", fmt(acc.layer1_r2, 4), `MAE ${fmt(acc.layer1_mae_pct, 3)}% · ${acc.sample_days} วัน`],
         ["Directional Accuracy", `${fmt(acc.layer1_directional_acc_pct, 1)}%`, `RMSE ${fmt(acc.layer1_rmse_pct, 3)}%`],
@@ -1002,6 +1106,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .join("");
     }
 
+    const TH_MO = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+    function fmtThaiShort(iso) {
+      const m = parseInt(iso.slice(5, 7), 10) - 1;
+      const d = parseInt(iso.slice(8, 10), 10);
+      return `${d} ${TH_MO[m] || iso.slice(5, 7)}`;
+    }
+
     function drawMain() {
       const T = tok();
       const d = curData();
@@ -1009,12 +1120,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const pts = filtSeries();
       if (!pts.length) return;
       const { ctx, w, h } = setupCanvas($("cMain"));
-      const pad = { l: 56, r: 38, t: 18, b: 28 };
+      const pad = { l: 58, r: 30, t: 22, b: 30 };
       const cw = w - pad.l - pad.r;
       const ch = h - pad.t - pad.b;
 
-      const showEma = $("tEma50").checked;
-      const showBb = $("tBb").checked;
+      const isDetailed = pts.length <= 15;
+      const showEma = $("tEma50").checked && pts.length > 15;
+      const showBb = $("tBb").checked && pts.length > 15;
       const showZone = $("tZone").checked;
 
       const vals = [];
@@ -1026,13 +1138,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (showBb && p[10] != null) vals.push(p[10], p[11]);
         if (showEma && p[9] != null) vals.push(p[9]);
       });
-      if (showZone) vals.push(z.buy_zone_low, z.take_profit_price);
 
       let minV = Math.min(...vals);
       let maxV = Math.max(...vals);
-      const sp = maxV - minV || 1;
-      minV -= sp * 0.04;
-      maxV += sp * 0.04;
+      const sp = maxV - minV || 0.01;
+      minV -= sp * 0.08;
+      maxV += sp * 0.11;
+      const yDec = sp < 0.8 ? 3 : 2;
       const xOf = (i) => pad.l + (i / Math.max(1, pts.length - 1)) * cw;
       const yOf = (v) => pad.t + ((maxV - v) / (maxV - minV)) * ch;
 
@@ -1041,7 +1153,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (showZone) {
         const yBt = Math.max(pad.t, yOf(z.buy_zone_high));
         const yBb = Math.min(pad.t + ch, yOf(z.buy_zone_low));
-        if (yBb > yBt) {
+        if (yBb > yBt && yBt < pad.t + ch && yBb > pad.t) {
           ctx.save(); ctx.globalAlpha = 0.1; ctx.fillStyle = T.success;
           ctx.fillRect(pad.l, yBt, cw, yBb - yBt); ctx.restore();
         }
@@ -1061,14 +1173,25 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const v = minV + ((maxV - minV) * g) / 4;
         const y = yOf(v);
         ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
-        ctx.fillText(v.toFixed(2), pad.l - 6, y + 4);
+        ctx.fillText(v.toFixed(yDec), pad.l - 6, y + 4);
       }
 
-      const xTicks = Math.min(5, pts.length);
-      for (let k = 0; k < xTicks; k++) {
-        const idx = Math.floor((k * (pts.length - 1)) / Math.max(1, xTicks - 1));
-        ctx.textAlign = k === 0 ? "left" : k === xTicks - 1 ? "right" : "center";
-        ctx.fillText(pts[idx][0].slice(2), xOf(idx), h - 8);
+      ctx.font = isDetailed ? "11px sans-serif" : "12px ui-monospace, monospace";
+      if (isDetailed) {
+        const stepX = cw < 420 && pts.length > 8 ? 2 : 1;
+        pts.forEach((p, idx) => {
+          if (idx === 0 || idx === pts.length - 1 || idx % stepX === 0) {
+            ctx.textAlign = idx === 0 ? "left" : idx === pts.length - 1 ? "right" : "center";
+            ctx.fillText(fmtThaiShort(p[0]), xOf(idx), h - 8);
+          }
+        });
+      } else {
+        const xTicks = Math.min(5, pts.length);
+        for (let k = 0; k < xTicks; k++) {
+          const idx = Math.floor((k * (pts.length - 1)) / Math.max(1, xTicks - 1));
+          ctx.textAlign = k === 0 ? "left" : k === xTicks - 1 ? "right" : "center";
+          ctx.fillText(pts.length <= 35 ? fmtThaiShort(pts[idx][0]) : pts[idx][0].slice(2), xOf(idx), h - 8);
+        }
       }
 
       if (showBb) {
@@ -1110,7 +1233,28 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         ctx.beginPath(); ctx.setLineDash([5, 4]);
         for (let i = lastOff; i < pts.length; i++) i === lastOff ? ctx.moveTo(xOf(i), yOf(pts[i][2])) : ctx.lineTo(xOf(i), yOf(pts[i][2]));
         ctx.strokeStyle = T.warning; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
+      }
 
+      if (isDetailed) {
+        const lblStep = cw < 420 && pts.length > 8 ? 2 : 1;
+        pts.forEach((p, idx) => {
+          const cx = xOf(idx), cy = yOf(p[2]);
+          const isEst = p[1] == null;
+          ctx.beginPath();
+          ctx.arc(cx, cy, isEst ? 4.5 : 3.8, 0, Math.PI * 2);
+          ctx.fillStyle = isEst ? T.warning : T.primary;
+          ctx.fill();
+          ctx.strokeStyle = T.card; ctx.lineWidth = 1.5; ctx.stroke();
+
+          if (idx === 0 || idx === pts.length - 1 || idx % lblStep === 0) {
+            ctx.fillStyle = isEst ? T.warning : T.fg;
+            ctx.font = "600 10px ui-monospace, monospace";
+            ctx.textAlign = idx === 0 ? "left" : idx === pts.length - 1 ? "right" : "center";
+            const ty = cy - 9 < pad.t + 10 ? cy + 16 : cy - 8;
+            ctx.fillText(p[2].toFixed(yDec === 3 ? 3 : 2), cx, ty);
+          }
+        });
+      } else if (lastOff >= 0 && lastOff < pts.length - 1) {
         pts.slice(lastOff).forEach((p, k) => {
           const idx = lastOff + k;
           ctx.beginPath();
@@ -1232,6 +1376,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       renderKpis();
       renderAttr();
       updateSim();
+      renderGapTable();
+      renderHealthBadge();
       renderBt();
       renderAcc();
       requestAnimationFrame(drawAll);
@@ -1239,22 +1385,29 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     const cMain = $("cMain"), tip = $("tipMain");
     const layerNames = ["Official NAV", "Layer 1 (Master+FX)", "Layer 2 (Holdings)", "Layer 2+ (Futures)"];
-    cMain.addEventListener("mousemove", (e) => {
+    function showTipAtClientX(clientX) {
       const pts = filtSeries();
       if (!pts.length) return;
       const rect = cMain.getBoundingClientRect();
-      const x = e.clientX - rect.left;
+      const x = clientX - rect.left;
       const ratio = Math.max(0, Math.min(1, (x - 56) / Math.max(1, rect.width - 94)));
       const idx = Math.round(ratio * (pts.length - 1));
       state.hoverIdx = idx;
       drawMain();
       const p = pts[idx];
       tip.classList.remove("hidden");
-      tip.innerHTML = `<div class="mono" style="font-weight:700;margin-bottom:3px">${esc(p[0])} (${layerNames[p[5]] || "Est"})</div><div>NAV: <strong class="mono">${fmt(p[2], 4)} ฿</strong> ${p[6] != null ? `(${fmtS(p[6], 2)})` : ""}</div>${p[1] == null && p[3] != null ? `<div style="color:var(--warning)">95% CI: ${fmt(p[3], 2)} – ${fmt(p[4], 2)}</div>` : ""}<div>DD: <span class="mono">${p[7] != null ? p[7].toFixed(1) + "%" : "-"}</span> · RSI: <span class="mono">${p[8] != null ? p[8].toFixed(1) : "-"}</span></div><div>Zone Score: <strong class="mono">${p[12] != null ? p[12].toFixed(1) : "-"}/100</strong></div>`;
+      tip.innerHTML = `<div class="mono" style="font-weight:700;margin-bottom:3px">${esc(p[0])} (${layerNames[p[5]] || "Est"})</div><div>NAV: <strong class="mono">${fmt(p[2], 4)} ฿</strong> ${p[6] != null ? `(${fmtS(p[6], 2)})` : ""}</div>${p[1] == null && p[3] != null ? `<div style="color:var(--warning)">95% CI: ${fmt(p[3], 2)} – ${fmt(p[4], 2)}</div>` : ""}${p[13] != null ? `<div>FX USD/THB: <span class="mono">${fmt(p[13], 2)}</span></div>` : ""}<div>DD: <span class="mono">${p[7] != null ? p[7].toFixed(1) + "%" : "-"}</span> · RSI: <span class="mono">${p[8] != null ? p[8].toFixed(1) : "-"}</span></div><div>Zone Score: <strong class="mono">${p[12] != null ? p[12].toFixed(1) : "-"}/100</strong></div>`;
       const leftPos = x + 16 + 205 > rect.width ? x - 215 : x + 16;
       tip.style.left = `${Math.max(8, leftPos)}px`;
       tip.style.top = "12px";
-    });
+    }
+    cMain.addEventListener("mousemove", (e) => showTipAtClientX(e.clientX));
+    cMain.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches[0]) showTipAtClientX(e.touches[0].clientX);
+    }, { passive: true });
+    cMain.addEventListener("touchmove", (e) => {
+      if (e.touches && e.touches[0]) showTipAtClientX(e.touches[0].clientX);
+    }, { passive: true });
     cMain.addEventListener("mouseleave", () => {
       state.hoverIdx = -1;
       tip.classList.add("hidden");
@@ -1265,6 +1418,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       b.addEventListener("click", () => {
         state.tf = parseInt(b.dataset.tf, 10);
         state.hoverIdx = -1;
+        tip.classList.add("hidden");
         $("tfBtns").querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
         drawMain();
       });

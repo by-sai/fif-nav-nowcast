@@ -161,6 +161,10 @@ class AccuracyMetrics(BaseModel):
     layer2_5d_corr: float
     layer2_5d_mae_pct: float
     sample_days: int
+    model_health_status: str = "healthy"
+    model_health_label_th: str = "แม่นยำปกติ"
+    model_health_note_th: str = ""
+    holdings_age_days: int | None = None
     scatter_points: list[ScatterPoint] = Field(default_factory=list)
     recent_validation_rows: list[ValidationRow] = Field(default_factory=list)
 

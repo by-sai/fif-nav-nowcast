@@ -17,26 +17,121 @@
       "typical_nav_lag_days": 2,
       "front_end_fee_pct": 1.0,
       "ter_pct": 1.4065,
-      "equity_exposure_pct": 98.9,
-      "cash_pct": 1.1,
-      "holdings_as_of": "2026-10-31",
+      "equity_exposure_pct": 96.67,
+      "cash_pct": 0.76,
+      "holdings_as_of": "2026-12-10",
       "futures_symbol": "NQ=F",
       "holdings": [
-        {"symbol": "MSFT", "name": "Microsoft Corp", "weight_pct": 7.0, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "2330.TW", "name": "Taiwan Semiconductor Mfg (TSMC)", "weight_pct": 6.9, "currency": "TWD", "region": "Asia", "fx_pair": "TWD=X", "fx_direction": -1, "adr_symbol": "TSM"},
-        {"symbol": "AAPL", "name": "Apple Inc", "weight_pct": 5.4, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "AMZN", "name": "Amazon.com Inc", "weight_pct": 4.4, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "GOOGL", "name": "Alphabet Inc (Class A)", "weight_pct": 3.6, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "005930.KS", "name": "Samsung Electronics Co Ltd", "weight_pct": 3.4, "currency": "KRW", "region": "Asia", "fx_pair": "KRW=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "TXN", "name": "Texas Instruments Inc", "weight_pct": 3.4, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "ASML.AS", "name": "ASML Holding NV", "weight_pct": 3.4, "currency": "EUR", "region": "EU", "fx_pair": "EURUSD=X", "fx_direction": 1, "adr_symbol": "ASML"},
-        {"symbol": "ORCL", "name": "Oracle Corp", "weight_pct": 2.9, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "META", "name": "Meta Platforms Inc", "weight_pct": 2.2, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null}
+        {
+          "symbol": "2330.TW",
+          "name": "Taiwan Semiconductor Mfg (TSMC)",
+          "weight_pct": 9.57,
+          "currency": "TWD",
+          "region": "Asia",
+          "fx_pair": "TWD=X",
+          "fx_direction": -1,
+          "adr_symbol": "TSM"
+        },
+        {
+          "symbol": "MSFT",
+          "name": "Microsoft Corp",
+          "weight_pct": 7.06,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "AAPL",
+          "name": "Apple Inc",
+          "weight_pct": 5.74,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "GOOGL",
+          "name": "Alphabet Inc (Class A)",
+          "weight_pct": 4.57,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "ASML.AS",
+          "name": "ASML Holding NV",
+          "weight_pct": 3.92,
+          "currency": "EUR",
+          "region": "EU",
+          "fx_pair": "EURUSD=X",
+          "fx_direction": 1,
+          "adr_symbol": "ASML"
+        },
+        {
+          "symbol": "TXN",
+          "name": "Texas Instruments Inc",
+          "weight_pct": 3.87,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "AMZN",
+          "name": "Amazon.com Inc",
+          "weight_pct": 3.69,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "META",
+          "name": "Meta Platforms Inc",
+          "weight_pct": 2.61,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "ORCL",
+          "name": "Oracle Corp",
+          "weight_pct": 2.07,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        }
       ],
       "proxy_basket": [
-        {"symbol": "IXN", "name": "iShares Global Tech ETF (Non-Top10 Tech Proxy)", "weight_pct": 36.0, "region": "US"},
-        {"symbol": "SOXX", "name": "iShares Semiconductor ETF (Semi Proxy)", "weight_pct": 13.0, "region": "US"},
-        {"symbol": "KWEB", "name": "KraneShares CSI China Internet ETF (China Tech)", "weight_pct": 7.3, "region": "Asia"}
+        {
+          "symbol": "IXN",
+          "name": "iShares Global Tech ETF (Non-Top10 Tech Proxy)",
+          "weight_pct": 34.25,
+          "region": "US"
+        },
+        {
+          "symbol": "SOXX",
+          "name": "iShares Semiconductor ETF (Semi Proxy)",
+          "weight_pct": 12.37,
+          "region": "US"
+        },
+        {
+          "symbol": "KWEB",
+          "name": "KraneShares CSI China Internet ETF (China Tech)",
+          "weight_pct": 6.95,
+          "region": "Asia"
+        }
       ]
     },
     {
@@ -56,26 +151,121 @@
       "typical_nav_lag_days": 2,
       "front_end_fee_pct": 0.0,
       "ter_pct": 1.2255,
-      "equity_exposure_pct": 98.9,
-      "cash_pct": 1.1,
-      "holdings_as_of": "2026-10-31",
+      "equity_exposure_pct": 96.67,
+      "cash_pct": 0.76,
+      "holdings_as_of": "2026-12-10",
       "futures_symbol": "NQ=F",
       "holdings": [
-        {"symbol": "MSFT", "name": "Microsoft Corp", "weight_pct": 7.0, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "2330.TW", "name": "Taiwan Semiconductor Mfg (TSMC)", "weight_pct": 6.9, "currency": "TWD", "region": "Asia", "fx_pair": "TWD=X", "fx_direction": -1, "adr_symbol": "TSM"},
-        {"symbol": "AAPL", "name": "Apple Inc", "weight_pct": 5.4, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "AMZN", "name": "Amazon.com Inc", "weight_pct": 4.4, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "GOOGL", "name": "Alphabet Inc (Class A)", "weight_pct": 3.6, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "005930.KS", "name": "Samsung Electronics Co Ltd", "weight_pct": 3.4, "currency": "KRW", "region": "Asia", "fx_pair": "KRW=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "TXN", "name": "Texas Instruments Inc", "weight_pct": 3.4, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "ASML.AS", "name": "ASML Holding NV", "weight_pct": 3.4, "currency": "EUR", "region": "EU", "fx_pair": "EURUSD=X", "fx_direction": 1, "adr_symbol": "ASML"},
-        {"symbol": "ORCL", "name": "Oracle Corp", "weight_pct": 2.9, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "META", "name": "Meta Platforms Inc", "weight_pct": 2.2, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null}
+        {
+          "symbol": "2330.TW",
+          "name": "Taiwan Semiconductor Mfg (TSMC)",
+          "weight_pct": 9.57,
+          "currency": "TWD",
+          "region": "Asia",
+          "fx_pair": "TWD=X",
+          "fx_direction": -1,
+          "adr_symbol": "TSM"
+        },
+        {
+          "symbol": "MSFT",
+          "name": "Microsoft Corp",
+          "weight_pct": 7.06,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "AAPL",
+          "name": "Apple Inc",
+          "weight_pct": 5.74,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "GOOGL",
+          "name": "Alphabet Inc (Class A)",
+          "weight_pct": 4.57,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "ASML.AS",
+          "name": "ASML Holding NV",
+          "weight_pct": 3.92,
+          "currency": "EUR",
+          "region": "EU",
+          "fx_pair": "EURUSD=X",
+          "fx_direction": 1,
+          "adr_symbol": "ASML"
+        },
+        {
+          "symbol": "TXN",
+          "name": "Texas Instruments Inc",
+          "weight_pct": 3.87,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "AMZN",
+          "name": "Amazon.com Inc",
+          "weight_pct": 3.69,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "META",
+          "name": "Meta Platforms Inc",
+          "weight_pct": 2.61,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "ORCL",
+          "name": "Oracle Corp",
+          "weight_pct": 2.07,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        }
       ],
       "proxy_basket": [
-        {"symbol": "IXN", "name": "iShares Global Tech ETF (Non-Top10 Tech Proxy)", "weight_pct": 36.0, "region": "US"},
-        {"symbol": "SOXX", "name": "iShares Semiconductor ETF (Semi Proxy)", "weight_pct": 13.0, "region": "US"},
-        {"symbol": "KWEB", "name": "KraneShares CSI China Internet ETF (China Tech)", "weight_pct": 7.3, "region": "Asia"}
+        {
+          "symbol": "IXN",
+          "name": "iShares Global Tech ETF (Non-Top10 Tech Proxy)",
+          "weight_pct": 34.25,
+          "region": "US"
+        },
+        {
+          "symbol": "SOXX",
+          "name": "iShares Semiconductor ETF (Semi Proxy)",
+          "weight_pct": 12.37,
+          "region": "US"
+        },
+        {
+          "symbol": "KWEB",
+          "name": "KraneShares CSI China Internet ETF (China Tech)",
+          "weight_pct": 6.95,
+          "region": "Asia"
+        }
       ]
     },
     {
@@ -95,24 +285,119 @@
       "typical_nav_lag_days": 1,
       "front_end_fee_pct": 0.5,
       "ter_pct": 0.65,
-      "equity_exposure_pct": 99.8,
-      "cash_pct": 0.2,
-      "holdings_as_of": "2026-10-31",
+      "equity_exposure_pct": 99.94,
+      "cash_pct": 0.06,
+      "holdings_as_of": "2026-12-10",
       "futures_symbol": "NQ=F",
       "holdings": [
-        {"symbol": "NVDA", "name": "NVIDIA Corp", "weight_pct": 8.5, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "AAPL", "name": "Apple Inc", "weight_pct": 8.5, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "MSFT", "name": "Microsoft Corp", "weight_pct": 8.0, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "AMZN", "name": "Amazon.com Inc", "weight_pct": 5.5, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "AVGO", "name": "Broadcom Inc", "weight_pct": 5.0, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "META", "name": "Meta Platforms Inc", "weight_pct": 4.8, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "TSLA", "name": "Tesla Inc", "weight_pct": 3.5, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "GOOGL", "name": "Alphabet Inc", "weight_pct": 3.0, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "COST", "name": "Costco Wholesale Corp", "weight_pct": 2.8, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "NFLX", "name": "Netflix Inc", "weight_pct": 2.5, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null}
+        {
+          "symbol": "AAPL",
+          "name": "Apple Inc",
+          "weight_pct": 8.8,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "NVDA",
+          "name": "NVIDIA Corp",
+          "weight_pct": 6.26,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "MSFT",
+          "name": "Microsoft Corp",
+          "weight_pct": 6.16,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "AMZN",
+          "name": "Amazon.com Inc",
+          "weight_pct": 4.76,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "TSLA",
+          "name": "Tesla Inc",
+          "weight_pct": 3.7,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "MU",
+          "name": "Micron Technology Inc",
+          "weight_pct": 3.67,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "AMD",
+          "name": "Advanced Micro Devices Inc",
+          "weight_pct": 3.29,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "META",
+          "name": "Meta Platforms Inc",
+          "weight_pct": 3.21,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "WMT",
+          "name": "Walmart Inc",
+          "weight_pct": 2.97,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "GOOGL",
+          "name": "Alphabet Inc",
+          "weight_pct": 2.95,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        }
       ],
       "proxy_basket": [
-        {"symbol": "QQQ", "name": "Invesco QQQ Trust (Remaining NDQ-100 Constituents)", "weight_pct": 47.7, "region": "US"}
+        {
+          "symbol": "QQQ",
+          "name": "Invesco QQQ Trust (Remaining NDQ-100 Constituents)",
+          "weight_pct": 54.17,
+          "region": "US"
+        }
       ]
     },
     {
@@ -132,24 +417,119 @@
       "typical_nav_lag_days": 1,
       "front_end_fee_pct": 0.5,
       "ter_pct": 0.62,
-      "equity_exposure_pct": 99.8,
-      "cash_pct": 0.2,
-      "holdings_as_of": "2026-10-31",
+      "equity_exposure_pct": 99.84,
+      "cash_pct": 0.15,
+      "holdings_as_of": "2026-12-10",
       "futures_symbol": "ES=F",
       "holdings": [
-        {"symbol": "AAPL", "name": "Apple Inc", "weight_pct": 7.0, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "NVDA", "name": "NVIDIA Corp", "weight_pct": 6.5, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "MSFT", "name": "Microsoft Corp", "weight_pct": 6.3, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "AMZN", "name": "Amazon.com Inc", "weight_pct": 3.8, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "META", "name": "Meta Platforms Inc", "weight_pct": 2.6, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "GOOGL", "name": "Alphabet Inc", "weight_pct": 2.2, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "BRK-B", "name": "Berkshire Hathaway Inc", "weight_pct": 1.7, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "AVGO", "name": "Broadcom Inc", "weight_pct": 1.7, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "TSLA", "name": "Tesla Inc", "weight_pct": 1.6, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null},
-        {"symbol": "JPM", "name": "JPMorgan Chase & Co", "weight_pct": 1.3, "currency": "USD", "region": "US", "fx_pair": null, "fx_direction": 1, "adr_symbol": null}
+        {
+          "symbol": "AAPL",
+          "name": "Apple Inc",
+          "weight_pct": 8.15,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "NVDA",
+          "name": "NVIDIA Corp",
+          "weight_pct": 5.82,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "MSFT",
+          "name": "Microsoft Corp",
+          "weight_pct": 5.71,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "AMZN",
+          "name": "Amazon.com Inc",
+          "weight_pct": 4.01,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "GOOGL",
+          "name": "Alphabet Inc",
+          "weight_pct": 2.73,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "AVGO",
+          "name": "Broadcom Inc",
+          "weight_pct": 2.43,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "META",
+          "name": "Meta Platforms Inc",
+          "weight_pct": 2.2,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "GOOG",
+          "name": "Alphabet Inc Class C",
+          "weight_pct": 2.19,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "TSLA",
+          "name": "Tesla Inc",
+          "weight_pct": 1.84,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "LLY",
+          "name": "Eli Lilly and Co",
+          "weight_pct": 1.76,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        }
       ],
       "proxy_basket": [
-        {"symbol": "IVV", "name": "iShares Core S&P 500 ETF (Remaining S&P 500)", "weight_pct": 65.1, "region": "US"}
+        {
+          "symbol": "IVV",
+          "name": "iShares Core S&P 500 ETF (Remaining S&P 500)",
+          "weight_pct": 63.0,
+          "region": "US"
+        }
       ]
     },
     {
@@ -169,27 +549,139 @@
       "typical_nav_lag_days": 2,
       "front_end_fee_pct": 1.5,
       "ter_pct": 1.45,
-      "equity_exposure_pct": 95.6,
-      "cash_pct": 4.4,
-      "holdings_as_of": "2026-10-31",
+      "equity_exposure_pct": 95.58,
+      "cash_pct": 4.41,
+      "holdings_as_of": "2026-12-10",
       "futures_symbol": null,
       "holdings": [
-        {"symbol": "2330.TW", "name": "Taiwan Semiconductor Mfg (TSMC)", "weight_pct": 5.69, "currency": "TWD", "region": "Asia", "fx_pair": "TWD=X", "fx_direction": -1, "adr_symbol": "TSM"},
-        {"symbol": "005930.KS", "name": "Samsung Electronics Co Ltd", "weight_pct": 4.26, "currency": "KRW", "region": "Asia", "fx_pair": "KRW=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "000660.KS", "name": "SK Hynix Inc", "weight_pct": 3.86, "currency": "KRW", "region": "Asia", "fx_pair": "KRW=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "7974.T", "name": "Nintendo Co Ltd", "weight_pct": 3.45, "currency": "JPY", "region": "Asia", "fx_pair": "JPY=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "285A.T", "name": "Kioxia Holdings Corp", "weight_pct": 3.05, "currency": "JPY", "region": "Asia", "fx_pair": "JPY=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "0700.HK", "name": "Tencent Holdings Ltd", "weight_pct": 2.84, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "300308.SZ", "name": "Zhongji Innolight Co Ltd", "weight_pct": 2.64, "currency": "CNY", "region": "Asia", "fx_pair": "CNY=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "9999.HK", "name": "NetEase Inc", "weight_pct": 2.54, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": "NTES"},
-        {"symbol": "6098.T", "name": "Recruit Holdings Co Ltd", "weight_pct": 2.54, "currency": "JPY", "region": "Asia", "fx_pair": "JPY=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "600183.SS", "name": "Shengyi Technology Co Ltd", "weight_pct": 2.54, "currency": "CNY", "region": "Asia", "fx_pair": "CNY=X", "fx_direction": -1, "adr_symbol": null}
+        {
+          "symbol": "2330.TW",
+          "name": "Taiwan Semiconductor Mfg (TSMC)",
+          "weight_pct": 6.06,
+          "currency": "TWD",
+          "region": "Asia",
+          "fx_pair": "TWD=X",
+          "fx_direction": -1,
+          "adr_symbol": "TSM"
+        },
+        {
+          "symbol": "005930.KS",
+          "name": "Samsung Electronics Co Ltd",
+          "weight_pct": 4.19,
+          "currency": "KRW",
+          "region": "Asia",
+          "fx_pair": "KRW=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "000660.KS",
+          "name": "SK Hynix Inc",
+          "weight_pct": 3.99,
+          "currency": "KRW",
+          "region": "Asia",
+          "fx_pair": "KRW=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "285A.T",
+          "name": "Kioxia Holdings Corp",
+          "weight_pct": 3.23,
+          "currency": "JPY",
+          "region": "Asia",
+          "fx_pair": "JPY=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "7974.T",
+          "name": "Nintendo Co Ltd",
+          "weight_pct": 3.19,
+          "currency": "JPY",
+          "region": "Asia",
+          "fx_pair": "JPY=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "2454.TW",
+          "name": "MediaTek Inc",
+          "weight_pct": 3.15,
+          "currency": "TWD",
+          "region": "Asia",
+          "fx_pair": "TWD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "9999.HK",
+          "name": "NetEase Inc",
+          "weight_pct": 2.92,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": "NTES"
+        },
+        {
+          "symbol": "0700.HK",
+          "name": "Tencent Holdings Ltd",
+          "weight_pct": 2.89,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "6098.T",
+          "name": "Recruit Holdings Co Ltd",
+          "weight_pct": 2.48,
+          "currency": "JPY",
+          "region": "Asia",
+          "fx_pair": "JPY=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        }
       ],
       "proxy_basket": [
-        {"symbol": "^TWII", "name": "TWSE Index (Taiwan Tech Market Proxy)", "weight_pct": 22.0, "region": "Asia", "currency": "TWD", "fx_pair": "TWD=X", "fx_direction": -1},
-        {"symbol": "^N225", "name": "Nikkei 225 Index (Japan Tech Proxy)", "weight_pct": 16.0, "region": "Asia", "currency": "JPY", "fx_pair": "JPY=X", "fx_direction": -1},
-        {"symbol": "^KS11", "name": "KOSPI Composite (Korea Tech Proxy)", "weight_pct": 12.0, "region": "Asia", "currency": "KRW", "fx_pair": "KRW=X", "fx_direction": -1},
-        {"symbol": "3067.HK", "name": "iShares Hang Seng TECH ETF (China/HK Tech Proxy)", "weight_pct": 12.19, "region": "Asia", "currency": "HKD", "fx_pair": "HKD=X", "fx_direction": -1}
+        {
+          "symbol": "^TWII",
+          "name": "TWSE Index (Taiwan Tech Market Proxy)",
+          "weight_pct": 22.46,
+          "region": "Asia",
+          "currency": "TWD",
+          "fx_pair": "TWD=X",
+          "fx_direction": -1
+        },
+        {
+          "symbol": "^N225",
+          "name": "Nikkei 225 Index (Japan Tech Proxy)",
+          "weight_pct": 16.33,
+          "region": "Asia",
+          "currency": "JPY",
+          "fx_pair": "JPY=X",
+          "fx_direction": -1
+        },
+        {
+          "symbol": "^KS11",
+          "name": "KOSPI Composite (Korea Tech Proxy)",
+          "weight_pct": 12.25,
+          "region": "Asia",
+          "currency": "KRW",
+          "fx_pair": "KRW=X",
+          "fx_direction": -1
+        },
+        {
+          "symbol": "3067.HK",
+          "name": "iShares Hang Seng TECH ETF (China/HK Tech Proxy)",
+          "weight_pct": 12.44,
+          "region": "Asia",
+          "currency": "HKD",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1
+        }
       ]
     },
     {
@@ -209,26 +701,140 @@
       "typical_nav_lag_days": 2,
       "front_end_fee_pct": 1.5,
       "ter_pct": 1.4278,
-      "equity_exposure_pct": 98.0,
-      "cash_pct": 2.0,
-      "holdings_as_of": "2026-10-31",
+      "equity_exposure_pct": 94.95,
+      "cash_pct": 1.01,
+      "holdings_as_of": "2026-12-10",
       "futures_symbol": null,
       "holdings": [
-        {"symbol": "0700.HK", "name": "Tencent Holdings Ltd", "weight_pct": 10.03, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "9988.HK", "name": "Alibaba Group Holding Ltd", "weight_pct": 9.42, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": "BABA"},
-        {"symbol": "9999.HK", "name": "NetEase Inc", "weight_pct": 4.4, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": "NTES"},
-        {"symbol": "3968.HK", "name": "China Merchants Bank Co Ltd (H)", "weight_pct": 4.09, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "2318.HK", "name": "Ping An Insurance Group (H)", "weight_pct": 3.58, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "300750.SZ", "name": "CATL (Contemporary Amperex Tech)", "weight_pct": 2.87, "currency": "CNY", "region": "Asia", "fx_pair": "CNY=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "3606.HK", "name": "Fuyao Glass Industry Group (H)", "weight_pct": 2.15, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "0998.HK", "name": "China CITIC Bank Corp (H)", "weight_pct": 2.05, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "3690.HK", "name": "Meituan", "weight_pct": 1.94, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": null},
-        {"symbol": "2601.HK", "name": "China Pacific Insurance Group (H)", "weight_pct": 1.94, "currency": "HKD", "region": "Asia", "fx_pair": "HKD=X", "fx_direction": -1, "adr_symbol": null}
+        {
+          "symbol": "0700.HK",
+          "name": "Tencent Holdings Ltd",
+          "weight_pct": 9.73,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "9988.HK",
+          "name": "Alibaba Group Holding Ltd",
+          "weight_pct": 9.33,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": "BABA"
+        },
+        {
+          "symbol": "9999.HK",
+          "name": "NetEase Inc",
+          "weight_pct": 4.51,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": "NTES"
+        },
+        {
+          "symbol": "3968.HK",
+          "name": "China Merchants Bank Co Ltd (H)",
+          "weight_pct": 4.27,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "2318.HK",
+          "name": "Ping An Insurance Group (H)",
+          "weight_pct": 3.76,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "0998.HK",
+          "name": "China CITIC Bank Corp (H)",
+          "weight_pct": 2.34,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "3606.HK",
+          "name": "Fuyao Glass Industry Group (H)",
+          "weight_pct": 2.2,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "3690.HK",
+          "name": "Meituan",
+          "weight_pct": 2.18,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "2601.HK",
+          "name": "China Pacific Insurance Group (H)",
+          "weight_pct": 1.97,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "0388.HK",
+          "name": "Hong Kong Exchanges and Clearing Ltd",
+          "weight_pct": 1.91,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        }
       ],
       "proxy_basket": [
-        {"symbol": "2801.HK", "name": "iShares Core MSCI China ETF (Broad China Proxy)", "weight_pct": 25.0, "region": "Asia", "currency": "HKD", "fx_pair": "HKD=X", "fx_direction": -1},
-        {"symbol": "3067.HK", "name": "iShares Hang Seng TECH ETF (China Tech Proxy)", "weight_pct": 15.0, "region": "Asia", "currency": "HKD", "fx_pair": "HKD=X", "fx_direction": -1},
-        {"symbol": "3188.HK", "name": "CAM CSI 300 Index ETF (China A-Shares Proxy)", "weight_pct": 15.53, "region": "Asia", "currency": "HKD", "fx_pair": "HKD=X", "fx_direction": -1}
+        {
+          "symbol": "2801.HK",
+          "name": "iShares Core MSCI China ETF (Broad China Proxy)",
+          "weight_pct": 23.75,
+          "region": "Asia",
+          "currency": "HKD",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1
+        },
+        {
+          "symbol": "3067.HK",
+          "name": "iShares Hang Seng TECH ETF (China Tech Proxy)",
+          "weight_pct": 14.25,
+          "region": "Asia",
+          "currency": "HKD",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1
+        },
+        {
+          "symbol": "3188.HK",
+          "name": "CAM CSI 300 Index ETF (China A-Shares Proxy)",
+          "weight_pct": 14.75,
+          "region": "Asia",
+          "currency": "HKD",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1
+        }
       ]
     }
   ]

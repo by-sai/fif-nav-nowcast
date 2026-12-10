@@ -491,3 +491,106 @@ def fetch_many_yahoo(
     with ThreadPoolExecutor(max_workers=3) as ex:
         results = list(ex.map(_worker, unique_syms))
     return {sym: data for sym, data in results if data is not None}
+
+
+_yahoo_crumb_lock = threading.Lock()
+_yahoo_crumb: Optional[str] = None
+HOLDINGS_TTL_SEC = 24 * 3600
+
+
+def _extract_yahoo_raw(val: Any) -> Optional[float]:
+    if val is None:
+        return None
+    if isinstance(val, dict):
+        val = val.get("raw")
+    try:
+        out = float(val)
+        return out if out == out else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _get_yahoo_crumb(force: bool = False) -> str:
+    global _yahoo_crumb
+    import urllib.request
+
+    with _yahoo_crumb_lock:
+        if _yahoo_crumb and not force:
+            return _yahoo_crumb
+        _ensure_yahoo_cookie(force=force)
+        req = urllib.request.Request(
+            "https://query2.finance.yahoo.com/v1/test/getcrumb",
+            headers=HEADERS,
+        )
+        with _yahoo_rate_lock:
+            time.sleep(0.15)
+            with _yahoo_opener.open(req, timeout=10.0) as resp:
+                crumb = resp.read().decode("utf-8", errors="replace").strip()
+        if not crumb or crumb.startswith("{") or "<html" in crumb.lower():
+            raise RuntimeError(f"Invalid Yahoo crumb response: {crumb[:80]}")
+        _yahoo_crumb = crumb
+        return crumb
+
+
+def fetch_yahoo_top_holdings(symbol: str, force_refresh: bool = False) -> dict[str, Any]:
+    """Fetch live Top Holdings & asset allocation from Yahoo Finance quoteSummary."""
+    from datetime import datetime, timezone
+
+    cache_key = f"yahoo_holdings:{symbol}"
+    if not force_refresh:
+        cached = _cache.get(cache_key, HOLDINGS_TTL_SEC)
+        if cached is not None:
+            return cached
+
+    encoded = urllib.parse.quote(symbol, safe="")
+    last_err: Optional[Exception] = None
+    for attempt in range(2):
+        try:
+            crumb = _get_yahoo_crumb(force=(attempt > 0 or force_refresh))
+            crumb_q = urllib.parse.quote(crumb, safe="")
+            url = (
+                f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{encoded}"
+                f"?modules=topHoldings&crumb={crumb_q}"
+            )
+            raw = _http_get_json(url, timeout=12.0, retries=2)
+            results = (raw.get("quoteSummary") or {}).get("result") or []
+            if not results:
+                err_obj = (raw.get("quoteSummary") or {}).get("error")
+                raise RuntimeError(f"Empty quoteSummary topHoldings for {symbol}: {err_obj}")
+            top = results[0].get("topHoldings") or {}
+            stock_pos = _extract_yahoo_raw(top.get("stockPosition"))
+            cash_pos = _extract_yahoo_raw(top.get("cashPosition"))
+            raw_holdings = top.get("holdings") or []
+            holdings: list[dict[str, Any]] = []
+            for h in raw_holdings:
+                sym = str(h.get("symbol") or "").strip()
+                name = str(h.get("holdingName") or sym or "").strip()
+                w_raw = _extract_yahoo_raw(h.get("holdingPercent"))
+                if w_raw is None or w_raw <= 0:
+                    continue
+                holdings.append(
+                    {
+                        "symbol": sym,
+                        "name": name,
+                        "weight_raw": round(w_raw, 6),
+                        "weight_pct": round(w_raw * 100.0, 2),
+                    }
+                )
+            parsed = {
+                "symbol": symbol,
+                "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                "stock_position": round(stock_pos, 4) if stock_pos is not None else None,
+                "cash_position": round(cash_pos, 4) if cash_pos is not None else None,
+                "holdings": holdings,
+            }
+            _cache.set(cache_key, parsed)
+            return parsed
+        except Exception as exc:
+            last_err = exc
+            time.sleep(0.4)
+
+    stale = _cache.get_stale(cache_key)
+    if stale is not None:
+        return stale
+    raise RuntimeError(f"Failed to fetch Yahoo topHoldings for {symbol}: {last_err}")
+
