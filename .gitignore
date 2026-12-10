@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+data/cache.db
+data/*.db
+.env
+*.zip

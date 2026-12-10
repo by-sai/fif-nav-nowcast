@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FIF Pre-NAV Nowcast Dashboard — Portable Standalone Edition</title>
+  <link rel="icon" href="data:," />
+  <script>
+    (() => {
+      try {
+        const pref = localStorage.getItem("fif_theme");
+        const dark = pref ? pref === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --content: #f8fafc;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --card-border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-fg: #ffffff;
+      --success: #047857;
+      --warning: #d97706;
+      --error: #be123c;
+      --c1: #1d4ed8;
+      --c2: #d97706;
+      --c3: #047857;
+      --c4: #64748b;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --content: #1e293b;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --card-border: #1e293b;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --error: #f43f5e;
+      --c1: #60a5fa;
+      --c2: #fbbf24;
+      --c3: #34d399;
+      --c4: #94a3b8;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      min-width: 0;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title-area { min-width: 0; flex: 1 1 300px; }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    h3 { margin: 0 0 8px 0; font-size: 14px; font-weight: 700; }
+    .subtitle { margin: 4px 0 0 0; font-size: 12px; color: var(--muted); word-break: break-word; }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fund-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      background: var(--content);
+      color: var(--fg);
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    button.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .pill {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 8px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.2s; }
+    .ladder { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .ladder-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .chart-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .chart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; }
+    .btn-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .btn-group button { border: none; border-radius: 0; border-right: 1px solid var(--border); padding: 5px 10px; }
+    .btn-group button:last-child { border-right: none; }
+    label.chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-size: 12px; }
+    input[type="checkbox"], input[type="range"] { accent-color: var(--primary); }
+    .canvas-box { position: relative; width: 100%; height: 320px; margin-top: 12px; }
+    .canvas-box-sm { position: relative; width: 100%; height: 260px; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--card);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.16);
+      z-index: 10;
+      min-width: 195px;
+    }
+    .hidden { display: none !important; }
+    .reasons-grid {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--card-border);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .reason-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .tab-strip {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--card-border);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .panel-tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 10px 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .panel-tab.active {
+      background: transparent;
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .panel-body { padding-top: 16px; display: flex; flex-direction: column; gap: 18px; }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .wf-list { display: flex; flex-direction: column; gap: 8px; }
+    .wf-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+    }
+    .sim-card {
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sim-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .sim-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sim-slider-lbl { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+    input[type="range"] { width: 100%; }
+    .sim-out {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .tbl-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--card-border); }
+    th { background: var(--content); color: var(--muted); font-weight: 600; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    .right { text-align: right; }
+    .banner {
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      font-size: 13px;
+    }
+    .acc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .stat-box { background: var(--content); border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; }
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 6px 0 12px 0;
+    }
+    @media (max-width: 960px) {
+      .kpi-grid, .acc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col, .reasons-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      .kpi-grid, .acc-grid { grid-template-columns: 1fr; }
+      .canvas-box { height: 260px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="card header">
+      <div class="title-area">
+        <h1>FIF Pre-NAV Nowcast Dashboard</h1>
+        <p id="subTitle" class="subtitle">กำลังโหลดข้อมูล...</p>
+      </div>
+      <div class="header-actions">
+        <div id="fundTabs" class="fund-tabs"></div>
+        <button id="themeBtn" type="button">Theme</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <article class="card">
+        <div class="kpi-head">
+          <span>Official NAV (ทางการ)</span>
+          <span id="kOffDate" class="pill mono">-</span>
+        </div>
+        <div id="kOffVal" class="kpi-val mono">-</div>
+        <div id="kOffSub" class="kpi-sub">-</div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-head">
+          <span>Live Pre-NAV (คาดการณ์)</span>
+          <span id="kEstDate" class="pill mono" style="color:var(--warning)">-</span>
+        </div>
+        <div id="kEstVal" class="kpi-val mono">-</div>
+        <div id="kEstSub" class="kpi-sub mono">-</div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-head">
+          <span>Buy/Sell Zone Score</span>
+          <span id="kZoneTag" class="pill">-</span>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:6px;margin-top:8px">
+          <span id="kScore" class="kpi-val mono" style="margin-top:0">-</span>
+          <span style="font-size:12px;color:var(--muted)">/ 100</span>
+        </div>
+        <div class="bar-track"><div id="kScoreFill" class="bar-fill" style="width:50%;background:var(--primary)"></div></div>
+        <div id="kScoreSub" class="kpi-sub">-</div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-head">
+          <span>ระดับราคาเป้าหมาย (THB)</span>
+          <span id="kDd" class="mono" style="color:var(--primary)">-</span>
+        </div>
+        <div id="kLadder" class="ladder"></div>
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="chart-head">
+        <h2>กราฟ NAV ทางการ + Pre-NAV Bridge &amp; โซนซื้อขาย (ก่อน Cut-off 15:30 น.)</h2>
+        <div class="chart-controls">
+          <div id="tfBtns" class="btn-group">
+            <button type="button" data-tf="65">3M</button>
+            <button type="button" data-tf="130">6M</button>
+            <button type="button" data-tf="999" class="active">1Y</button>
+          </div>
+          <label class="chk"><input id="tEma50" type="checkbox" checked /> EMA50</label>
+          <label class="chk"><input id="tBb" type="checkbox" checked /> Bollinger</label>
+          <label class="chk"><input id="tZone" type="checkbox" checked /> โซนซื้อ/ขาย</label>
+        </div>
+      </div>
+
+      <div class="canvas-box">
+        <canvas id="cMain"></canvas>
+        <div id="tipMain" class="tooltip hidden"></div>
+      </div>
+
+      <div id="reasonsGrid" class="reasons-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="tab-strip">
+        <button type="button" data-panel="attr" class="panel-tab active">1. 3-Layer &amp; Holdings (What-If)</button>
+        <button type="button" data-panel="bt" class="panel-tab">2. Backtest (Pre-NAV vs T+lag)</button>
+        <button type="button" data-panel="acc" class="panel-tab">3. ความแม่นยำ &amp; FX Hedge</button>
+      </div>
+
+      <div id="panel-attr" class="panel-body">
+        <div class="two-col">
+          <div>
+            <h3>3-Layer Attribution Waterfall</h3>
+            <p id="valNote" class="subtitle" style="margin-bottom:10px"></p>
+            <div id="wfBox" class="wf-list"></div>
+          </div>
+
+          <div class="sim-card">
+            <div class="sim-head">
+              <h3 style="margin:0">What-If Simulator (จำลองตลาด &amp; ค่าเงิน)</h3>
+              <div class="sim-presets">
+                <button type="button" class="sim-btn" data-us="-3" data-as="-2.5" data-eu="-2" data-fx="0">Tech -3%</button>
+                <button type="button" class="sim-btn" data-us="0" data-as="0" data-eu="0" data-fx="-2">บาทแข็ง -2%</button>
+                <button type="button" class="sim-btn" data-us="3" data-as="2.5" data-eu="2" data-fx="0">Rally +3%</button>
+                <button type="button" class="sim-btn" data-us="0" data-as="0" data-eu="0" data-fx="0">รีเซ็ต</button>
+              </div>
+            </div>
+            <div>
+              <div class="sim-slider-lbl"><span>US Tech &amp; Proxies</span><span id="sUsLbl" class="mono">0.00%</span></div>
+              <input id="sUs" type="range" min="-10" max="10" step="0.25" value="0" />
+            </div>
+            <div>
+              <div class="sim-slider-lbl"><span>Asia (TSMC / Samsung / China Tech)</span><span id="sAsLbl" class="mono">0.00%</span></div>
+              <input id="sAs" type="range" min="-10" max="10" step="0.25" value="0" />
+            </div>
+            <div>
+              <div class="sim-slider-lbl"><span>Europe (ASML)</span><span id="sEuLbl" class="mono">0.00%</span></div>
+              <input id="sEu" type="range" min="-10" max="10" step="0.25" value="0" />
+            </div>
+            <div>
+              <div class="sim-slider-lbl"><span>USD/THB เปลี่ยนแปลง (%)</span><span id="sFxLbl" class="mono">0.00%</span></div>
+              <input id="sFx" type="range" min="-5" max="5" step="0.1" value="0" />
+            </div>
+            <div class="sim-out">
+              <div>
+                <div style="font-size:12px;color:var(--muted)">Simulated Pre-NAV</div>
+                <div id="sOutNav" class="mono" style="font-size:17px;font-weight:700">-</div>
+              </div>
+              <div style="text-align:right">
+                <div style="font-size:12px;color:var(--muted)">Simulated Zone Score</div>
+                <div id="sOutScore" class="mono" style="font-size:15px;font-weight:700">-</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3>Top Holdings &amp; Proxy Basket Attribution</h3>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticker</th>
+                  <th>สินทรัพย์</th>
+                  <th>ภูมิภาค</th>
+                  <th class="right">น้ำหนัก</th>
+                  <th class="right">ราคาฐาน</th>
+                  <th class="right">ราคาล่าสุด</th>
+                  <th class="right">USD (%)</th>
+                  <th class="right">ผลกระทบ (bps)</th>
+                </tr>
+              </thead>
+              <tbody id="hBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-bt" class="panel-body hidden">
+        <div id="btBanner" class="banner"></div>
+        <div class="canvas-box-sm" style="background:var(--content);border:1px solid var(--card-border);border-radius:8px;padding:8px">
+          <canvas id="cBt"></canvas>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>กลยุทธ์</th>
+                <th class="right">เงินลงทุน (฿)</th>
+                <th class="right">มูลค่าปลายงวด (฿)</th>
+                <th class="right">ROI (%)</th>
+                <th class="right">CAGR (%)</th>
+                <th class="right">ต้นทุนเฉลี่ย</th>
+                <th class="right">Max DD</th>
+                <th class="right">Sharpe</th>
+                <th class="right">ไม้ซื้อ</th>
+              </tr>
+            </thead>
+            <tbody id="btBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="panel-acc" class="panel-body hidden">
+        <div id="accStats" class="acc-grid"></div>
+        <div class="two-col">
+          <div>
+            <h3>Out-of-Sample Scatter: Predicted vs Actual Daily Return (%)</h3>
+            <div class="canvas-box-sm" style="background:var(--content);border:1px solid var(--card-border);border-radius:8px;padding:8px">
+              <canvas id="cSc"></canvas>
+            </div>
+          </div>
+          <div>
+            <h3>การทดสอบย้อนหลังล่าสุด (Walk-Forward Audit)</h3>
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>วันที่</th>
+                    <th class="right">Official NAV</th>
+                    <th class="right">Pred NAV</th>
+                    <th class="right">Actual %</th>
+                    <th class="right">Pred %</th>
+                    <th class="right">Error %</th>
+                  </tr>
+                </thead>
+                <tbody id="accBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer id="footInfo" class="footer"></footer>
+  </div>
+
+  <script>
+  const BUNDLE = {"generated_at_utc":"2026-12-10 03:12 UTC","funds":[{"code":"B-INNOTECH","name_th":"กองทุนเปิดบัวหลวงโกลบอลอินโนเวชั่นและเทคโนโลยี","amc":"BBLAM","master_name":"Fidelity Funds - Global Technology Fund (Class Y-ACC-USD)","master_yahoo":"0P00019SEJ","valuation_style":"luxembourg_cet","cutoff_time_bkk":"15:30","typical_nav_lag_days":2,"equity_exposure_pct":98.9,"holdings_as_of":"2026-10-31"},{"code":"B-INNOTECHRMF","name_th":"กองทุนเปิดบัวหลวงโกลบอลอินโนเวชั่นและเทคโนโลยีเพื่อการเลี้ยงชีพ","amc":"BBLAM","master_name":"Fidelity Funds - Global Technology Fund (Class Y-ACC-USD)","master_yahoo":"0P00019SEJ","valuation_style":"luxembourg_cet","cutoff_time_bkk":"15:30","typical_nav_lag_days":2,"equity_exposure_pct":98.9,"holdings_as_of":"2026-10-31"},{"code":"K-USXNDQ-A(A)","name_th":"กองทุนเปิดเค หุ้นยูเอส ดัชนีเอ็นดีคิว 100-A ชนิดสะสมมูลค่า","amc":"KAsset","master_name":"Invesco QQQ Trust (NASDAQ-100 ETF)","master_yahoo":"QQQ","valuation_style":"us_close","cutoff_time_bkk":"15:30","typical_nav_lag_days":1,"equity_exposure_pct":99.8,"holdings_as_of":"2026-10-31"},{"code":"SCBS&P500","name_th":"กองทุนเปิดไทยพาณิชย์ หุ้นยูเอส","amc":"SCBAM","master_name":"iShares Core S&P 500 ETF","master_yahoo":"IVV","valuation_style":"us_close","cutoff_time_bkk":"15:30","typical_nav_lag_days":1,"equity_exposure_pct":99.8,"holdings_as_of":"2026-10-31"}],"by_code":{"B-INNOTECH":{"aum_thb":16529195183,"attribution":{"official_date":"2026-12-04","official_nav":40.9227,"master_date":"2026-12-08","master_nav_at_official":57.35,"master_nav_latest":56.86,"master_bridge_return_pct":-0.854,"fx_rate_at_official":33.814,"fx_rate_at_master":33.85,"fx_rate_latest":33.87,"layer1_date":"2026-12-08","layer1_nav":40.6013,"layer1_return_pct":-0.786,"layer1_master_contrib_pct":-0.812,"layer1_fx_contrib_pct":0.025,"layer2_date":"2026-12-10","layer2_bottom_up_return_pct":0.376,"layer2_clock_return_pct":0.121,"layer2_blended_master_return_pct":0.274,"layer2_fx_return_pct":0.059,"layer2_futures_return_pct":-1.054,"layer2_nav":40.3659,"layer2_lower_ci":39.6023,"layer2_upper_ci":41.1295,"total_unannounced_return_pct":-1.361,"total_unannounced_diff_thb":-0.5568,"unannounced_days":3,"has_layer1_bridge":true,"has_layer2_nowcast":true,"valuation_note_th":"กองทุนหลัก Fidelity จดทะเบียนในลักเซมเบิร์ก ตัดยอดราคา ~16:00 CET (22:00 น. ไทย / ~10:00 น. นิวยอร์ก) ทำให้ราคาปิด US ช่วงบ่ายของวันเดียวกันจะถูกสะท้อนใน NAV วันถัดไป","waterfall_steps":[{"label":"Official NAV (2026-12-04)","sublabel":"ราคาประกาศทางการล่าสุด","value_nav":40.9227,"delta_pct":0.0,"delta_thb":0.0,"kind":"base"},{"label":"Layer 1: กองทุนหลัก (2026-12-04→2026-12-08)","sublabel":"Master -0.85% × β=0.95","value_nav":40.5904,"delta_pct":-0.812,"delta_thb":-0.3323,"kind":"negative"},{"label":"Layer 1: ผลค่าเงิน THB/USD (76% Hedged)","sublabel":"FX β=0.24","value_nav":40.6013,"delta_pct":0.025,"delta_thb":0.0103,"kind":"positive"},{"label":"Layer 2: หุ้น Top Holdings & Proxies (2026-12-08→2026-12-10)","sublabel":"Blended Master Est +0.27%","value_nav":40.707,"delta_pct":0.261,"delta_thb":0.1058,"kind":"positive"},{"label":"Layer 2+: Futures ล่าสุด (NQ=F)","sublabel":"Overnight -1.05%","value_nav":40.3613,"delta_pct":-0.852,"delta_thb":-0.3458,"kind":"negative"},{"label":"Layer 2: ค่าเงิน USD/THB ล่าสุด (33.85→33.87)","sublabel":"THB/USD +0.06%","value_nav":40.3659,"delta_pct":0.014,"delta_thb":0.0056,"kind":"positive"},{"label":"Estimated Pre-NAV (2026-12-10)","sublabel":"ราคาคาดการณ์ปัจจุบันก่อน Cut-off 15:30 น.","value_nav":40.3659,"delta_pct":-1.361,"delta_thb":-0.5568,"kind":"total"}]},"holdings_attribution":[{"symbol":"MSFT","name":"Microsoft Corp","region":"US","currency":"USD","weight_pct":7.0,"price_start":476.88,"price_latest":457.89,"usd_return_pct":-3.982,"contribution_bps":-27.87,"is_proxy":false},{"symbol":"2330.TW","name":"Taiwan Semiconductor Mfg (TSMC)","region":"Asia","currency":"TWD","weight_pct":6.9,"price_start":2130.0,"price_latest":2120.0,"usd_return_pct":-0.636,"contribution_bps":-4.39,"is_proxy":false},{"symbol":"AAPL","name":"Apple Inc","region":"US","currency":"USD","weight_pct":5.4,"price_start":354.05,"price_latest":352.27,"usd_return_pct":-0.503,"contribution_bps":-2.71,"is_proxy":false},{"symbol":"AMZN","name":"Amazon.com Inc","region":"US","currency":"USD","weight_pct":4.4,"price_start":259.43,"price_latest":257.55,"usd_return_pct":-0.725,"contribution_bps":-3.19,"is_proxy":false},{"symbol":"GOOGL","name":"Alphabet Inc (Class A)","region":"US","currency":"USD","weight_pct":3.6,"price_start":284.55,"price_latest":282.54,"usd_return_pct":-0.706,"contribution_bps":-2.54,"is_proxy":false},{"symbol":"005930.KS","name":"Samsung Electronics Co Ltd","region":"Asia","currency":"KRW","weight_pct":3.4,"price_start":187000.0,"price_latest":186800.0,"usd_return_pct":-0.684,"contribution_bps":-2.33,"is_proxy":false},{"symbol":"TXN","name":"Texas Instruments Inc","region":"US","currency":"USD","weight_pct":3.4,"price_start":276.17,"price_latest":284.52,"usd_return_pct":3.023,"contribution_bps":10.28,"is_proxy":false},{"symbol":"ASML.AS","name":"ASML Holding NV","region":"EU","currency":"EUR","weight_pct":3.4,"price_start":1223.0,"price_latest":1200.0,"usd_return_pct":-1.767,"contribution_bps":-6.01,"is_proxy":false},{"symbol":"ORCL","name":"Oracle Corp","region":"US","currency":"USD","weight_pct":2.9,"price_start":97.18,"price_latest":99.35,"usd_return_pct":2.233,"contribution_bps":6.48,"is_proxy":false},{"symbol":"META","name":"Meta Platforms Inc","region":"US","currency":"USD","weight_pct":2.2,"price_start":660.62,"price_latest":651.17,"usd_return_pct":-1.43,"contribution_bps":-3.15,"is_proxy":false},{"symbol":"IXN","name":"iShares Global Tech ETF (Non-Top10 Tech Proxy)","region":"US","currency":"USD","weight_pct":36.0,"price_start":119.55,"price_latest":120.48,"usd_return_pct":0.778,"contribution_bps":28.0,"is_proxy":true},{"symbol":"SOXX","name":"iShares Semiconductor ETF (Semi Proxy)","region":"US","currency":"USD","weight_pct":13.0,"price_start":130.95,"price_latest":135.55,"usd_return_pct":3.513,"contribution_bps":45.67,"is_proxy":true},{"symbol":"KWEB","name":"KraneShares CSI China Internet ETF (China Tech)","region":"Asia","currency":"USD","weight_pct":7.3,"price_start":21.84,"price_latest":21.82,"usd_return_pct":-0.092,"contribution_bps":-0.67,"is_proxy":true}],"accuracy":{"layer1_r2":0.9808,"layer1_mae_pct":0.16,"layer1_rmse_pct":0.199,"layer1_directional_acc_pct":96.0,"implied_fx_hedge_pct":76.5,"beta_master":0.9509,"beta_fx":0.235,"alpha_daily_bps":-0.02,"layer2_1d_r2":0.5384,"layer2_1d_mae_pct":0.704,"layer2_5d_corr":0.8495,"layer2_5d_mae_pct":1.307,"sample_days":200,"scatter_points":[[0.18,0.11],[0.21,-0.17],[-0.63,-0.72],[1.11,0.99],[0.41,0.35],[0.28,0.11],[0.27,0.42],[1.16,0.98],[-2.44,-2.19],[0.25,-0.26],[0.83,1.35],[0.65,0.78],[-0.99,-0.82],[0.64,0.4],[-1.02,-1.07],[-0.22,-0.48],[3.07,2.7],[0.46,0.43],[-0.38,-0.19],[-0.83,-0.95],[3.92,4.32],[-2.29,-2.29],[1.8,1.46],[1.5,1.47],[-1.77,-1.7],[1.46,1.21],[1.54,1.53],[0.91,0.76],[1.29,1.14],[-1.01,-0.86],[0.23,0.34],[-0.93,-1.18],[2.36,2.28],[-1.46,-1.27],[-1.3,-1.21],[-2.17,-1.91],[-0.28,-0.59],[-1.27,-1.27],[-4.46,-4.35],[1.39,1.36]],"recent_validation_rows":[{"date":"2026-12-04","actual_nav":40.9227,"pred_nav":40.807,"actual_ret_pct":-0.976,"pred_ret_pct":-1.256,"error_pct":-0.28},{"date":"2026-12-03","actual_nav":41.326,"pred_nav":41.4214,"actual_ret_pct":0.738,"pred_ret_pct":0.971,"error_pct":0.232},{"date":"2026-12-02","actual_nav":41.0231,"pred_nav":40.9138,"actual_ret_pct":-0.138,"pred_ret_pct":-0.404,"error_pct":-0.266},{"date":"2026-12-01","actual_nav":41.0796,"pred_nav":41.076,"actual_ret_pct":0.534,"pred_ret_pct":0.525,"error_pct":-0.009},{"date":"2026-11-30","actual_nav":40.8613,"pred_nav":40.8471,"actual_ret_pct":1.394,"pred_ret_pct":1.359,"error_pct":-0.035},{"date":"2026-11-27","actual_nav":40.2995,"pred_nav":40.3962,"actual_ret_pct":4.718,"pred_ret_pct":4.969,"error_pct":0.251}]},"zone":{"score":72.95,"label_th":"โซนทยอยสะสม (Accumulate)","label_en":"Accumulate","signal_color":"teal","official_score":67.86,"official_label_th":"โซนทยอยสะสม (Accumulate)","information_gap_pct":-1.361,"official_nav":40.9227,"estimated_nav":40.3659,"buy_zone_low":38.6733,"buy_zone_high":41.2224,"deep_value_price":38.0191,"fair_value_price":41.5548,"take_profit_price":43.8287,"support_levels":[38.8803,38.4809,34.4574],"resistance_levels":[40.6051,40.8416,41.5548],"drawdown_from_52w_high_pct":-8.638,"high_52w_nav":44.1822,"low_52w_nav":34.4574,"rsi_14":44.85,"zscore_60":-1.337,"percentile_1y":45.6,"ema_20":40.8416,"ema_50":41.5548,"ema_200":40.6051,"bb_upper":42.7239,"bb_lower":38.4809,"reasons_th":["ราคาคาดการณ์ล่วงหน้า (40.3659 บาท) ลดลงต่ำกว่า NAV ทางการล่าสุด ณ 2026-12-04 (40.9227 บาท) อยู่ -1.36%","ราคาย่อตัวจากจุดสูงสุดรอบ 52 สัปดาห์ (44.1822 บาท) มาแล้ว -8.64% เข้าเขตส่วนลดน่าสะสม","RSI(14) อยู่ที่ 44.9 และ Z-Score 60 วันอยู่ที่ -1.34σ (ระดับเปอร์เซ็นไทล์ 46% ในรอบ 1 ปี)","โครงสร้างแนวโน้ม: ราคาอยู่ต่ำกว่าเส้น EMA50 และ EMA200 (เน้นแบ่งไม้รอโซนลึก)"]},"series":[["2025-11-13",36.607,36.607,null,null,0,-1.03,-3.7,46.9,36.35,38.35,36.12,48.6],["2025-11-19",35.323,35.323,null,null,0,0.02,-7.1,34.5,36.27,38.56,35.34,73.0],["2025-11-25",35.653,35.653,null,null,0,0.74,-6.2,42.3,36.13,38.25,34.65,63.7],["2025-12-01",36.026,36.026,null,null,0,-0.07,-5.2,47.7,36.11,37.43,34.8,56.1],["2025-12-08",36.884,36.884,null,null,0,0.55,-3.0,58.9,36.18,37.3,34.88,39.5],["2025-12-15",36.261,36.261,null,null,0,-0.6,-4.6,48.2,36.24,37.24,34.89,55.4],["2025-12-19",36.291,36.291,null,null,0,0.18,-4.5,49.5,36.23,37.18,35.07,54.6],["2025-12-25",36.48,36.48,null,null,0,0.03,-4.0,52.9,36.26,36.97,35.74,50.1],["2026-01-05",37.49,37.49,null,null,0,1.87,-1.4,69.4,36.35,37.21,35.85,26.3],["2026-01-09",37.946,37.946,null,null,0,0.8,-0.2,70.7,36.57,38.0,35.57,19.5],["2026-01-15",37.862,37.862,null,null,0,1.11,-0.4,63.3,36.75,38.45,35.58,25.6],["2026-01-21",37.145,37.145,null,null,0,-0.24,-2.3,50.1,36.84,38.41,36.09,44.4],["2026-01-27",38.457,38.457,null,null,0,0.8,0.0,67.1,37.02,38.58,36.59,18.8],["2026-02-02",37.892,37.892,null,null,0,0.7,-1.5,55.5,37.15,38.49,37.09,34.0],["2026-02-06",36.648,36.648,null,null,0,0.27,-4.7,41.0,37.09,38.66,36.48,60.6],["2026-02-12",35.966,35.966,null,null,0,-2.19,-6.5,36.6,37.04,38.65,36.08,73.9],["2026-02-18",36.643,36.643,null,null,0,1.19,-4.8,46.3,36.94,38.69,35.65,57.1],["2026-02-24",36.245,36.245,null,null,0,1.38,-5.8,44.8,36.83,38.13,35.45,66.4],["2026-03-02",36.677,36.677,null,null,0,0.25,-4.7,49.5,36.8,37.25,35.82,55.3],["2026-03-09",36.252,36.252,null,null,0,-0.52,-5.8,44.4,36.74,37.15,35.78,65.5],["2026-03-13",35.761,35.761,null,null,0,-0.41,-7.1,39.2,36.65,36.89,35.8,75.9],["2026-03-19",35.832,35.832,null,null,0,-1.02,-6.9,42.2,36.59,36.9,35.75,73.2],["2026-03-25",35.631,35.631,null,null,0,0.64,-7.4,42.5,36.44,36.99,35.39,74.2],["2026-03-31",34.678,34.678,null,null,0,0.64,-9.9,35.7,36.18,37.15,34.49,84.5],["2026-04-07",35.281,35.281,null,null,0,-0.46,-8.3,44.5,36.08,36.85,34.42,72.0],["2026-04-16",38.603,38.603,null,null,0,6.32,0.0,69.5,36.2,37.56,34.01,14.5],["2026-04-22",39.419,39.419,null,null,0,0.45,0.0,72.2,36.64,39.65,33.09,12.9],["2026-04-28",39.413,39.413,null,null,0,-0.68,-0.7,69.1,37.07,41.13,33.19,17.4],["2026-05-06",41.259,41.259,null,null,0,0.43,0.0,78.4,37.58,42.15,34.47,10.4],["2026-05-12",40.792,40.792,null,null,0,-1.92,-2.2,66.3,38.14,42.72,36.26,23.3],["2026-05-18",41.351,41.351,null,null,0,0.27,-0.9,67.2,38.61,42.33,38.41,19.5],["2026-05-22",42.187,42.187,null,null,0,2.09,0.0,70.4,39.04,42.58,39.11,14.7],["2026-05-28",42.725,42.725,null,null,0,0.99,0.0,70.4,39.56,43.05,39.85,15.2],["2026-06-05",42.072,42.072,null,null,0,-3.31,-4.1,55.7,40.09,43.67,40.31,36.0],["2026-06-11",40.512,40.512,null,null,0,-0.97,-7.7,43.4,40.24,43.76,40.11,56.3],["2026-06-17",41.675,41.675,null,null,0,0.14,-5.0,52.4,40.44,43.77,40.23,43.0],["2026-06-23",40.535,40.535,null,null,0,-2.28,-7.6,42.8,40.56,43.79,40.09,58.8],["2026-06-29",40.496,40.496,null,null,0,0.83,-7.7,44.1,40.54,43.57,39.44,58.9],["2026-07-03",41.309,41.309,null,null,0,0.62,-5.9,51.6,40.64,42.25,40.0,48.6],["2026-07-09",41.42,41.42,null,null,0,1.5,-5.6,52.3,40.73,42.2,40.11,48.1],["2026-07-15",41.705,41.705,null,null,0,1.03,-5.0,54.8,40.84,42.08,40.17,44.5],["2026-07-21",41.023,41.023,null,null,0,0.69,-6.5,48.6,40.85,41.99,40.13,56.8],["2026-07-27",39.948,39.948,null,null,0,0.33,-9.0,40.8,40.73,42.18,39.8,77.2],["2026-08-04",42.532,42.532,null,null,0,1.92,-3.1,62.6,40.84,42.42,39.64,31.0],["2026-08-10",42.956,42.956,null,null,0,0.33,-2.1,64.7,41.11,43.19,39.41,26.7],["2026-08-17",43.098,43.098,null,null,0,-0.71,-1.8,63.5,41.41,44.07,39.22,27.6],["2026-08-21",42.755,42.755,null,null,0,0.47,-2.6,57.3,41.6,44.39,39.59,35.5],["2026-08-27",43.013,43.013,null,null,0,1.29,-2.0,59.0,41.75,43.89,41.12,32.3],["2026-09-02",42.773,42.773,null,null,0,-0.07,-2.5,54.3,41.94,43.45,42.18,37.5],["2026-09-08",42.593,42.593,null,null,0,-0.68,-2.9,50.9,42.07,43.43,42.29,42.4],["2026-09-14",42.483,42.483,null,null,0,-0.44,-3.2,50.0,42.11,43.31,42.08,44.6],["2026-09-18",42.447,42.447,null,null,0,-0.42,-3.3,49.4,42.17,43.29,42.03,46.0],["2026-09-24",42.75,42.75,null,null,0,-0.93,-2.6,51.6,42.3,43.46,42.05,42.4],["2026-09-30",43.041,43.041,null,null,0,0.71,-1.9,54.7,42.38,43.38,42.06,37.9],["2026-10-05",43.939,43.939,null,null,0,1.01,0.0,63.8,42.5,43.7,41.9,22.1],["2026-10-06",44.182,44.182,null,null,0,0.55,0.0,65.8,42.57,43.95,41.8,20.0],["2026-10-07",43.754,43.754,null,null,0,-0.97,-1.0,59.4,42.62,44.04,41.88,29.3],["2026-10-08",43.535,43.535,null,null,0,-0.5,-1.5,56.3,42.65,44.06,42.0,34.1],["2026-10-09",43.742,43.742,null,null,0,0.47,-1.0,58.5,42.7,44.15,42.02,30.5],["2026-10-12",43.803,43.803,null,null,0,0.14,-0.9,59.1,42.74,44.22,42.08,29.6],["2026-10-14",43.163,43.163,null,null,0,-1.46,-2.3,50.3,42.76,44.2,42.18,43.1],["2026-10-15",43.173,43.173,null,null,0,0.02,-2.3,50.4,42.77,44.18,42.27,43.1],["2026-10-19",43.248,43.248,null,null,0,0.17,-2.1,51.4,42.79,44.17,42.35,41.9],["2026-10-20",43.35,43.35,null,null,0,0.24,-1.9,52.8,42.81,44.14,42.47,40.0],["2026-10-21",43.574,43.574,null,null,0,0.52,-1.4,55.7,42.84,44.16,42.48,35.2],["2026-10-22",43.008,43.008,null,null,0,-1.3,-2.7,47.6,42.85,44.16,42.46,47.8],["2026-10-26",43.113,43.113,null,null,0,0.24,-2.4,49.1,42.86,44.16,42.46,45.6],["2026-10-27",43.615,43.615,null,null,0,1.16,-1.3,55.5,42.89,44.17,42.53,34.0],["2026-10-28",43.639,43.639,null,null,0,0.06,-1.2,55.8,42.92,44.2,42.56,33.2],["2026-10-29",43.387,43.387,null,null,0,-0.58,-1.8,52.0,42.94,44.15,42.7,39.6],["2026-10-30",42.446,42.446,null,null,0,-2.17,-3.9,40.8,42.92,44.19,42.62,65.1],["2026-11-02",42.909,42.909,null,null,0,1.09,-2.9,46.9,42.92,44.2,42.6,51.9],["2026-11-03",42.552,42.552,null,null,0,-0.83,-3.7,43.2,42.9,44.24,42.52,61.8],["2026-11-04",43.38,43.38,null,null,0,1.94,-1.8,52.5,42.92,44.23,42.52,39.6],["2026-11-05",41.707,41.707,null,null,0,-3.86,-5.6,38.7,42.87,44.35,42.18,77.5],["2026-11-06",41.591,41.591,null,null,0,-0.28,-5.9,37.9,42.82,44.36,41.91,78.4],["2026-11-09",42.245,42.245,null,null,0,1.57,-4.4,44.4,42.8,44.31,41.81,65.0],["2026-11-10",41.909,41.909,null,null,0,-0.79,-5.1,42.0,42.77,44.3,41.65,72.5],["2026-11-11",43.033,43.033,null,null,0,2.68,-2.6,51.6,42.78,44.22,41.66,45.8],["2026-11-12",42.934,42.934,null,null,0,-0.23,-2.8,50.8,42.78,44.12,41.68,48.0],["2026-11-13",42.386,42.386,null,null,0,-1.27,-4.1,46.5,42.77,44.09,41.63,60.8],["2026-11-16",41.914,41.914,null,null,0,-1.11,-5.1,43.1,42.73,44.08,41.51,71.2],["2026-11-17",40.527,40.527,null,null,0,-3.31,-8.3,35.1,42.65,44.26,41.06,84.2],["2026-11-18",40.592,40.592,null,null,0,0.16,-8.1,35.7,42.57,44.33,40.72,83.3],["2026-11-19",40.474,40.474,null,null,0,-0.29,-8.4,35.1,42.48,44.31,40.42,84.1],["2026-11-20",38.67,38.67,null,null,0,-4.46,-12.5,27.1,42.33,44.65,39.65,93.7],["2026-11-23",40.172,40.172,null,null,0,3.88,-9.1,39.4,42.25,44.6,39.41,83.3],["2026-11-24",39.392,39.392,null,null,0,-1.94,-10.8,36.0,42.14,44.52,39.07,87.8],["2026-11-25",38.484,38.484,null,null,0,-2.31,-12.9,32.5,41.99,44.48,38.59,92.2],["2026-11-26",39.605,39.605,null,null,0,2.91,-10.4,40.3,41.9,44.28,38.42,84.5],["2026-11-27",40.3,40.3,null,null,0,1.75,-8.8,44.5,41.84,44.16,38.32,75.9],["2026-11-30",40.861,40.861,null,null,0,1.39,-7.5,47.8,41.8,43.95,38.32,69.5],["2026-12-01",41.08,41.08,null,null,0,0.53,-7.0,49.0,41.77,43.8,38.32,66.3],["2026-12-02",41.023,41.023,null,null,0,-0.14,-7.2,48.7,41.74,43.47,38.42,66.8],["2026-12-03",41.326,41.326,null,null,0,0.74,-6.5,50.6,41.73,43.44,38.42,60.7],["2026-12-04",40.923,40.923,null,null,0,-0.98,-7.4,48.1,41.69,43.38,38.4,67.9],["2026-12-07",null,40.417,40.26,40.575,1,-1.23,-8.5,45.0,41.64,43.22,38.38,73.0],["2026-12-08",null,40.601,40.378,40.825,1,0.46,-8.1,46.3,41.6,43.1,38.37,70.2],["2026-12-10",null,40.366,39.602,41.13,2,-0.58,-8.6,44.9,41.55,42.72,38.48,73.0]],"backtest":{"fund_code":"B-INNOTECH","params":{"years":2.0,"nav_lag_days":2,"buy_score_threshold":60.0,"sell_score_threshold":24.0,"monthly_budget":10000.0,"pool_thb":260000.0,"front_end_fee_pct":0.0,"mode":"accumulate"},"start_date":"2024-11-05","end_date":"2026-12-04","trading_days":504,"strategies":[{"key":"pre_nav","name_th":"Pre-NAV Tactical (คาดการณ์ล่วงหน้า)","name_en":"Pre-NAV Tactical Dip-Buy","total_invested_thb":260000.0,"final_value_thb":330670.54,"profit_thb":70670.54,"return_on_invested_pct":27.18,"twr_pct":27.18,"cagr_pct":12.77,"max_drawdown_pct":-12.9,"sharpe_ratio":0.88,"avg_cost_thb":32.1767,"period_mean_nav_thb":36.4332,"cost_vs_mean_pct":-11.68,"num_trades":24,"equity_curve":[["2024-11-05",260000],["2024-11-29",260099],["2024-12-27",260055],["2025-01-24",260611],["2025-02-20",261832],["2025-03-18",259389],["2025-04-17",250937],["2025-05-16",271421],["2025-06-13",273555],["2025-07-09",280168],["2025-08-06",277001],["2025-09-03",280258],["2025-09-29",293042],["2025-10-27",301930],["2025-11-20",286344],["2025-12-18",292638],["2026-01-16",301914],["2026-02-11",296254],["2026-03-10",295025],["2026-04-03",286390],["2026-05-07",337080],["2026-06-04",351596],["2026-06-30",330645],["2026-07-24",321742],["2026-08-24",342722],["2026-09-17",344429],["2026-10-14",348771],["2026-11-11",347724],["2026-12-04",330671]]},{"key":"delayed_official","name_th":"รอ NAV ทางการ (ล่าช้า T+2)","name_en":"Delayed Official (T+2)","total_invested_thb":260000.0,"final_value_thb":329165.73,"profit_thb":69165.73,"return_on_invested_pct":26.6,"twr_pct":26.6,"cagr_pct":12.52,"max_drawdown_pct":-12.9,"sharpe_ratio":0.88,"avg_cost_thb":32.3238,"period_mean_nav_thb":36.4332,"cost_vs_mean_pct":-11.28,"num_trades":23,"equity_curve":[["2024-11-05",260000],["2024-11-29",260029],["2024-12-27",259986],["2025-01-24",260498],["2025-02-20",261223],["2025-03-18",259876],["2025-04-17",251127],["2025-05-16",271046],["2025-06-13",273017],["2025-07-09",279126],["2025-08-06",276238],["2025-09-03",279257],["2025-09-29",291110],["2025-10-27",299350],["2025-11-20",284888],["2025-12-18",290680],["2026-01-16",299367],["2026-02-11",293931],["2026-03-10",292888],["2026-04-03",285087],["2026-05-07",335546],["2026-06-04",349996],["2026-06-30",329140],["2026-07-24",320278],["2026-08-24",341162],["2026-09-17",342862],["2026-10-14",347184],["2026-11-11",346142],["2026-12-04",329166]]},{"key":"dca","name_th":"DCA รายเดือน (ต้นเดือน)","name_en":"Monthly DCA","total_invested_thb":260000.0,"final_value_thb":295332.85,"profit_thb":35332.85,"return_on_invested_pct":13.59,"twr_pct":13.59,"cagr_pct":6.58,"max_drawdown_pct":-12.41,"sharpe_ratio":0.59,"avg_cost_thb":36.0268,"period_mean_nav_thb":36.4332,"cost_vs_mean_pct":-1.12,"num_trades":26,"equity_curve":[["2024-11-05",260000],["2024-11-29",260218],["2024-12-27",259986],["2025-01-24",260459],["2025-02-20",261685],["2025-03-18",259019],["2025-04-17",253513],["2025-05-16",261976],["2025-06-13",263012],["2025-07-09",266331],["2025-08-06",264645],["2025-09-03",266452],["2025-09-29",274489],["2025-10-27",280515],["2025-11-20",269450],["2025-12-18",273577],["2026-01-16",279679],["2026-02-11",275412],["2026-03-10",274324],["2026-04-03",268653],["2026-05-07",302198],["2026-06-04",312115],["2026-06-30",297091],["2026-07-24",290266],["2026-08-24",306097],["2026-09-17",307381],["2026-10-14",310933],["2026-11-11",310088],["2026-12-04",295333]]},{"key":"buy_hold","name_th":"Buy & Hold (ซื้อก้อนเดียววันแรก)","name_en":"Lump-Sum Buy & Hold","total_invested_thb":260000.0,"final_value_thb":340757.1,"profit_thb":80757.1,"return_on_invested_pct":31.06,"twr_pct":31.06,"cagr_pct":14.48,"max_drawdown_pct":-19.39,"sharpe_ratio":0.8,"avg_cost_thb":31.2243,"period_mean_nav_thb":36.4332,"cost_vs_mean_pct":-14.3,"num_trades":1,"equity_curve":[["2024-11-05",260000],["2024-11-29",265680],["2024-12-27",264144],["2025-01-24",267684],["2025-02-20",275292],["2025-03-18",259880],["2025-04-17",234766],["2025-05-16",269419],["2025-06-13",272823],["2025-07-09",283370],["2025-08-06",278344],["2025-09-03",283324],["2025-09-29",302877],["2025-10-27",316469],["2025-11-20",293088],["2025-12-18",301645],["2026-01-16",313544],["2026-02-11",306205],["2026-03-10",304365],["2026-04-03",295126],["2026-05-07",347362],["2026-06-04",362321],["2026-06-30",340730],["2026-07-24",331556],["2026-08-24",353176],["2026-09-17",354935],["2026-10-14",359410],["2026-11-11",358331],["2026-12-04",340757]]}],"pre_nav_vs_delayed_return_diff_pct":0.58,"pre_nav_vs_delayed_cost_savings_bps":45.7,"pre_nav_vs_dca_cost_savings_bps":1196.5,"trade_log":[]}},"B-INNOTECHRMF":{"aum_thb":22295993948,"attribution":{"official_date":"2026-12-04","official_nav":33.7916,"master_date":"2026-12-08","master_nav_at_official":57.35,"master_nav_latest":56.86,"master_bridge_return_pct":-0.854,"fx_rate_at_official":33.814,"fx_rate_at_master":33.85,"fx_rate_latest":33.87,"layer1_date":"2026-12-08","layer1_nav":33.5255,"layer1_return_pct":-0.787,"layer1_master_contrib_pct":-0.814,"layer1_fx_contrib_pct":0.025,"layer2_date":"2026-12-10","layer2_bottom_up_return_pct":0.376,"layer2_clock_return_pct":0.121,"layer2_blended_master_return_pct":0.274,"layer2_fx_return_pct":0.059,"layer2_futures_return_pct":-1.054,"layer2_nav":33.3307,"layer2_lower_ci":32.7002,"layer2_upper_ci":33.9612,"total_unannounced_return_pct":-1.364,"total_unannounced_diff_thb":-0.4609,"unannounced_days":3,"has_layer1_bridge":true,"has_layer2_nowcast":true,"valuation_note_th":"กองทุนหลัก Fidelity จดทะเบียนในลักเซมเบิร์ก ตัดยอดราคา ~16:00 CET (22:00 น. ไทย / ~10:00 น. นิวยอร์ก) ทำให้ราคาปิด US ช่วงบ่ายของวันเดียวกันจะถูกสะท้อนใน NAV วันถัดไป","waterfall_steps":[{"label":"Official NAV (2026-12-04)","sublabel":"ราคาประกาศทางการล่าสุด","value_nav":33.7916,"delta_pct":0.0,"delta_thb":0.0,"kind":"base"},{"label":"Layer 1: กองทุนหลัก (2026-12-04→2026-12-08)","sublabel":"Master -0.85% × β=0.95","value_nav":33.5165,"delta_pct":-0.814,"delta_thb":-0.2751,"kind":"negative"},{"label":"Layer 1: ผลค่าเงิน THB/USD (77% Hedged)","sublabel":"FX β=0.23","value_nav":33.5255,"delta_pct":0.025,"delta_thb":0.0085,"kind":"positive"},{"label":"Layer 2: หุ้น Top Holdings & Proxies (2026-12-08→2026-12-10)","sublabel":"Blended Master Est +0.27%","value_nav":33.6131,"delta_pct":0.261,"delta_thb":0.0876,"kind":"positive"},{"label":"Layer 2+: Futures ล่าสุด (NQ=F)","sublabel":"Overnight -1.05%","value_nav":33.3269,"delta_pct":-0.854,"delta_thb":-0.2862,"kind":"negative"},{"label":"Layer 2: ค่าเงิน USD/THB ล่าสุด (33.85→33.87)","sublabel":"THB/USD +0.06%","value_nav":33.3307,"delta_pct":0.014,"delta_thb":0.0046,"kind":"positive"},{"label":"Estimated Pre-NAV (2026-12-10)","sublabel":"ราคาคาดการณ์ปัจจุบันก่อน Cut-off 15:30 น.","value_nav":33.3307,"delta_pct":-1.364,"delta_thb":-0.4609,"kind":"total"}]},"holdings_attribution":[{"symbol":"MSFT","name":"Microsoft Corp","region":"US","currency":"USD","weight_pct":7.0,"price_start":476.88,"price_latest":457.89,"usd_return_pct":-3.982,"contribution_bps":-27.87,"is_proxy":false},{"symbol":"2330.TW","name":"Taiwan Semiconductor Mfg (TSMC)","region":"Asia","currency":"TWD","weight_pct":6.9,"price_start":2130.0,"price_latest":2120.0,"usd_return_pct":-0.636,"contribution_bps":-4.39,"is_proxy":false},{"symbol":"AAPL","name":"Apple Inc","region":"US","currency":"USD","weight_pct":5.4,"price_start":354.05,"price_latest":352.27,"usd_return_pct":-0.503,"contribution_bps":-2.71,"is_proxy":false},{"symbol":"AMZN","name":"Amazon.com Inc","region":"US","currency":"USD","weight_pct":4.4,"price_start":259.43,"price_latest":257.55,"usd_return_pct":-0.725,"contribution_bps":-3.19,"is_proxy":false},{"symbol":"GOOGL","name":"Alphabet Inc (Class A)","region":"US","currency":"USD","weight_pct":3.6,"price_start":284.55,"price_latest":282.54,"usd_return_pct":-0.706,"contribution_bps":-2.54,"is_proxy":false},{"symbol":"005930.KS","name":"Samsung Electronics Co Ltd","region":"Asia","currency":"KRW","weight_pct":3.4,"price_start":187000.0,"price_latest":186800.0,"usd_return_pct":-0.684,"contribution_bps":-2.33,"is_proxy":false},{"symbol":"TXN","name":"Texas Instruments Inc","region":"US","currency":"USD","weight_pct":3.4,"price_start":276.17,"price_latest":284.52,"usd_return_pct":3.023,"contribution_bps":10.28,"is_proxy":false},{"symbol":"ASML.AS","name":"ASML Holding NV","region":"EU","currency":"EUR","weight_pct":3.4,"price_start":1223.0,"price_latest":1200.0,"usd_return_pct":-1.767,"contribution_bps":-6.01,"is_proxy":false},{"symbol":"ORCL","name":"Oracle Corp","region":"US","currency":"USD","weight_pct":2.9,"price_start":97.18,"price_latest":99.35,"usd_return_pct":2.233,"contribution_bps":6.48,"is_proxy":false},{"symbol":"META","name":"Meta Platforms Inc","region":"US","currency":"USD","weight_pct":2.2,"price_start":660.62,"price_latest":651.17,"usd_return_pct":-1.43,"contribution_bps":-3.15,"is_proxy":false},{"symbol":"IXN","name":"iShares Global Tech ETF (Non-Top10 Tech Proxy)","region":"US","currency":"USD","weight_pct":36.0,"price_start":119.55,"price_latest":120.48,"usd_return_pct":0.778,"contribution_bps":28.0,"is_proxy":true},{"symbol":"SOXX","name":"iShares Semiconductor ETF (Semi Proxy)","region":"US","currency":"USD","weight_pct":13.0,"price_start":130.95,"price_latest":135.55,"usd_return_pct":3.513,"contribution_bps":45.67,"is_proxy":true},{"symbol":"KWEB","name":"KraneShares CSI China Internet ETF (China Tech)","region":"Asia","currency":"USD","weight_pct":7.3,"price_start":21.84,"price_latest":21.82,"usd_return_pct":-0.092,"contribution_bps":-0.67,"is_proxy":true}],"accuracy":{"layer1_r2":0.981,"layer1_mae_pct":0.16,"layer1_rmse_pct":0.199,"layer1_directional_acc_pct":96.0,"implied_fx_hedge_pct":76.5,"beta_master":0.9532,"beta_fx":0.2347,"alpha_daily_bps":-0.02,"layer2_1d_r2":0.5384,"layer2_1d_mae_pct":0.704,"layer2_5d_corr":0.8495,"layer2_5d_mae_pct":1.307,"sample_days":200,"scatter_points":[[0.18,0.11],[0.21,-0.17],[-0.63,-0.72],[1.1,0.99],[0.41,0.35],[0.28,0.11],[0.28,0.42],[1.16,0.98],[-2.46,-2.2],[0.24,-0.26],[0.83,1.35],[0.65,0.78],[-1.0,-0.82],[0.64,0.4],[-1.03,-1.07],[-0.24,-0.48],[3.08,2.72],[0.46,0.43],[-0.38,-0.19],[-0.83,-0.95],[3.96,4.35],[-2.3,-2.31],[1.81,1.47],[1.5,1.47],[-1.78,-1.71],[1.46,1.22],[1.54,1.54],[0.91,0.77],[1.3,1.15],[-1.01,-0.87],[0.23,0.34],[-0.92,-1.19],[2.36,2.3],[-1.46,-1.28],[-1.29,-1.21],[-2.18,-1.92],[-0.28,-0.59],[-1.27,-1.28],[-4.45,-4.37],[1.39,1.36]],"recent_validation_rows":[{"date":"2026-12-04","actual_nav":33.7916,"pred_nav":33.6967,"actual_ret_pct":-0.98,"pred_ret_pct":-1.258,"error_pct":-0.278},{"date":"2026-12-03","actual_nav":34.126,"pred_nav":34.2043,"actual_ret_pct":0.742,"pred_ret_pct":0.973,"error_pct":0.231},{"date":"2026-12-02","actual_nav":33.8747,"pred_nav":33.7843,"actual_ret_pct":-0.138,"pred_ret_pct":-0.405,"error_pct":-0.267},{"date":"2026-12-01","actual_nav":33.9216,"pred_nav":33.9177,"actual_ret_pct":0.539,"pred_ret_pct":0.527,"error_pct":-0.012},{"date":"2026-11-30","actual_nav":33.7399,"pred_nav":33.7302,"actual_ret_pct":1.392,"pred_ret_pct":1.363,"error_pct":-0.029},{"date":"2026-11-27","actual_nav":33.2767,"pred_nav":33.364,"actual_ret_pct":4.708,"pred_ret_pct":4.983,"error_pct":0.275}]},"zone":{"score":72.96,"label_th":"โซนทยอยสะสม (Accumulate)","label_en":"Accumulate","signal_color":"teal","official_score":67.86,"official_label_th":"โซนทยอยสะสม (Accumulate)","information_gap_pct":-1.364,"official_nav":33.7916,"estimated_nav":33.3307,"buy_zone_low":31.935,"buy_zone_high":34.0388,"deep_value_price":31.3948,"fair_value_price":34.3133,"take_profit_price":36.1899,"support_levels":[32.104,31.7761,28.4265],"resistance_levels":[33.5266,33.7249,34.3133],"drawdown_from_52w_high_pct":-8.637,"high_52w_nav":36.4818,"low_52w_nav":28.4265,"rsi_14":44.84,"zscore_60":-1.338,"percentile_1y":45.6,"ema_20":33.7249,"ema_50":34.3133,"ema_200":33.5266,"bb_upper":35.2792,"bb_lower":31.7761,"reasons_th":["ราคาคาดการณ์ล่วงหน้า (33.3307 บาท) ลดลงต่ำกว่า NAV ทางการล่าสุด ณ 2026-12-04 (33.7916 บาท) อยู่ -1.36%","ราคาย่อตัวจากจุดสูงสุดรอบ 52 สัปดาห์ (36.4818 บาท) มาแล้ว -8.64% เข้าเขตส่วนลดน่าสะสม","RSI(14) อยู่ที่ 44.8 และ Z-Score 60 วันอยู่ที่ -1.34σ (ระดับเปอร์เซ็นไทล์ 46% ในรอบ 1 ปี)","โครงสร้างแนวโน้ม: ราคาอยู่ต่ำกว่าเส้น EMA50 และ EMA200 (เน้นแบ่งไม้รอโซนลึก)"]},"series":[["2025-11-13",30.22,30.22,null,null,0,-1.03,-3.7,46.8,30.01,31.66,29.82,48.6],["2025-11-19",29.163,29.163,null,null,0,0.02,-7.1,34.5,29.95,31.83,29.17,73.0],["2025-11-25",29.439,29.439,null,null,0,0.76,-6.2,42.4,29.83,31.58,28.61,63.6],["2025-12-01",29.75,29.75,null,null,0,-0.07,-5.2,47.8,29.81,30.9,28.73,56.0],["2025-12-08",30.459,30.459,null,null,0,0.55,-2.9,59.0,29.87,30.79,28.8,39.4],["2025-12-15",29.945,29.945,null,null,0,-0.6,-4.6,48.2,29.93,30.75,28.8,55.2],["2025-12-19",29.97,29.97,null,null,0,0.18,-4.5,49.5,29.92,30.71,28.96,54.4],["2025-12-25",30.119,30.119,null,null,0,0.03,-4.0,52.8,29.94,30.53,29.51,50.2],["2026-01-05",30.945,30.945,null,null,0,1.84,-1.4,69.3,30.02,30.72,29.61,26.5],["2026-01-09",31.319,31.319,null,null,0,0.8,-0.2,70.6,30.19,31.36,29.38,19.7],["2026-01-15",31.249,31.249,null,null,0,1.1,-0.4,63.2,30.34,31.73,29.39,25.7],["2026-01-21",30.653,30.653,null,null,0,-0.24,-2.3,49.9,30.41,31.7,29.8,44.7],["2026-01-27",31.741,31.741,null,null,0,0.8,0.0,67.1,30.56,31.83,30.21,18.8],["2026-02-02",31.272,31.272,null,null,0,0.7,-1.5,55.5,30.67,31.77,30.6,34.2],["2026-02-06",30.238,30.238,null,null,0,0.27,-4.8,40.9,30.61,31.91,30.1,60.9],["2026-02-12",29.677,29.677,null,null,0,-2.21,-6.5,36.6,30.57,31.9,29.77,74.1],["2026-02-18",30.239,30.239,null,null,0,1.2,-4.8,46.3,30.49,31.93,29.41,57.3],["2026-02-24",29.909,29.909,null,null,0,1.39,-5.8,44.8,30.4,31.47,29.25,66.6],["2026-03-02",30.268,30.268,null,null,0,0.24,-4.7,49.5,30.37,30.74,29.55,55.4],["2026-03-09",29.914,29.914,null,null,0,-0.53,-5.8,44.4,30.32,30.66,29.53,65.6],["2026-03-13",29.506,29.506,null,null,0,-0.42,-7.1,39.2,30.25,30.44,29.54,76.1],["2026-03-19",29.564,29.564,null,null,0,-1.02,-6.9,42.2,30.19,30.45,29.49,73.3],["2026-03-25",29.4,29.4,null,null,0,0.65,-7.4,42.5,30.07,30.53,29.2,74.2],["2026-03-31",28.608,28.608,null,null,0,0.64,-9.9,35.7,29.86,30.66,28.45,84.6],["2026-04-07",29.11,29.11,null,null,0,-0.46,-8.3,44.5,29.77,30.4,28.4,72.1],["2026-04-16",31.88,31.88,null,null,0,6.38,0.0,69.5,29.88,31.01,28.05,14.4],["2026-04-22",32.551,32.551,null,null,0,0.44,0.0,72.3,30.24,32.75,27.28,12.8],["2026-04-28",32.544,32.544,null,null,0,-0.68,-0.7,69.1,30.6,33.98,27.37,17.3],["2026-05-06",34.066,34.066,null,null,0,0.41,0.0,78.3,31.02,34.81,28.44,10.4],["2026-05-12",33.687,33.687,null,null,0,-1.9,-2.2,66.4,31.48,35.28,29.94,23.2],["2026-05-18",34.151,34.151,null,null,0,0.27,-0.8,67.2,31.87,34.96,31.71,19.4],["2026-05-22",34.844,34.844,null,null,0,2.1,0.0,70.5,32.23,35.16,32.29,14.7],["2026-05-28",35.291,35.291,null,null,0,1.0,0.0,70.4,32.67,35.56,32.91,15.2],["2026-06-05",34.747,34.747,null,null,0,-3.33,-4.1,55.7,33.1,36.08,33.28,36.0],["2026-06-11",33.439,33.439,null,null,0,-0.98,-7.7,43.2,33.22,36.15,33.11,56.6],["2026-06-17",34.411,34.411,null,null,0,0.15,-5.1,52.4,33.39,36.16,33.21,43.1],["2026-06-23",33.464,33.464,null,null,0,-2.3,-7.7,42.8,33.49,36.18,33.09,58.9],["2026-06-29",33.43,33.43,null,null,0,0.84,-7.8,44.1,33.47,35.99,32.55,59.0],["2026-07-03",34.105,34.105,null,null,0,0.63,-5.9,51.6,33.55,34.89,33.01,48.7],["2026-07-09",34.196,34.196,null,null,0,1.5,-5.7,52.2,33.63,34.85,33.11,48.2],["2026-07-15",34.431,34.431,null,null,0,1.03,-5.0,54.8,33.72,34.74,33.16,44.7],["2026-07-21",33.868,33.868,null,null,0,0.69,-6.6,48.6,33.73,34.67,33.13,57.0],["2026-07-27",32.979,32.979,null,null,0,0.33,-9.0,40.8,33.63,34.83,32.85,77.3],["2026-08-04",35.12,35.12,null,null,0,1.93,-3.1,62.6,33.72,35.03,32.72,31.1],["2026-08-10",35.47,35.47,null,null,0,0.33,-2.1,64.7,33.94,35.67,32.53,26.9],["2026-08-17",35.585,35.585,null,null,0,-0.72,-1.8,63.4,34.19,36.39,32.37,27.8],["2026-08-21",35.301,35.301,null,null,0,0.47,-2.6,57.3,34.35,36.66,32.68,35.6],["2026-08-27",35.513,35.513,null,null,0,1.3,-2.0,59.0,34.47,36.24,33.95,32.5],["2026-09-02",35.314,35.314,null,null,0,-0.07,-2.6,54.3,34.62,35.88,34.83,37.7],["2026-09-08",35.164,35.164,null,null,0,-0.69,-3.0,50.9,34.73,35.86,34.92,42.6],["2026-09-14",35.073,35.073,null,null,0,-0.44,-3.2,49.9,34.77,35.76,34.74,44.8],["2026-09-18",35.042,35.042,null,null,0,-0.42,-3.3,49.4,34.81,35.74,34.69,46.2],["2026-09-24",35.295,35.295,null,null,0,-0.92,-2.6,51.6,34.92,35.88,34.71,42.5],["2026-09-30",35.537,35.537,null,null,0,0.71,-2.0,54.8,34.99,35.81,34.73,38.0],["2026-10-05",36.281,36.281,null,null,0,1.02,0.0,63.9,35.09,36.08,34.59,22.1],["2026-10-06",36.482,36.482,null,null,0,0.55,0.0,65.9,35.15,36.29,34.51,20.0],["2026-10-07",36.129,36.129,null,null,0,-0.97,-1.0,59.4,35.19,36.37,34.57,29.2],["2026-10-08",35.949,35.949,null,null,0,-0.5,-1.5,56.4,35.22,36.38,34.67,34.0],["2026-10-09",36.117,36.117,null,null,0,0.47,-1.0,58.5,35.25,36.45,34.69,30.4],["2026-10-12",36.169,36.169,null,null,0,0.14,-0.9,59.2,35.29,36.51,34.74,29.6],["2026-10-14",35.64,35.64,null,null,0,-1.46,-2.3,50.3,35.3,36.5,34.82,43.1],["2026-10-15",35.647,35.647,null,null,0,0.02,-2.3,50.4,35.31,36.48,34.9,43.1],["2026-10-19",35.711,35.711,null,null,0,0.18,-2.1,51.4,35.33,36.47,34.96,41.9],["2026-10-20",35.796,35.796,null,null,0,0.24,-1.9,52.8,35.35,36.44,35.06,39.9],["2026-10-21",35.982,35.982,null,null,0,0.52,-1.4,55.8,35.37,36.47,35.08,35.1],["2026-10-22",35.516,35.516,null,null,0,-1.29,-2.6,47.7,35.38,36.46,35.06,47.7],["2026-10-26",35.605,35.605,null,null,0,0.25,-2.4,49.2,35.39,36.46,35.05,45.4],["2026-10-27",36.02,36.02,null,null,0,1.17,-1.3,55.7,35.41,36.47,35.12,33.8],["2026-10-28",36.039,36.039,null,null,0,0.06,-1.2,56.0,35.44,36.5,35.14,33.0],["2026-10-29",35.831,35.831,null,null,0,-0.58,-1.8,52.1,35.45,36.45,35.26,39.4],["2026-10-30",35.051,35.051,null,null,0,-2.18,-3.9,40.8,35.44,36.49,35.19,65.0],["2026-11-02",35.434,35.434,null,null,0,1.09,-2.9,46.9,35.44,36.5,35.18,51.7],["2026-11-03",35.14,35.14,null,null,0,-0.83,-3.7,43.2,35.42,36.53,35.11,61.6],["2026-11-04",35.823,35.823,null,null,0,1.94,-1.8,52.5,35.44,36.53,35.11,39.5],["2026-11-05",34.441,34.441,null,null,0,-3.86,-5.6,38.7,35.4,36.62,34.83,77.5],["2026-11-06",34.345,34.345,null,null,0,-0.28,-5.9,38.0,35.36,36.63,34.61,78.4],["2026-11-09",34.885,34.885,null,null,0,1.57,-4.4,44.5,35.34,36.59,34.52,64.9],["2026-11-10",34.608,34.608,null,null,0,-0.79,-5.1,42.0,35.31,36.58,34.4,72.4],["2026-11-11",35.536,35.536,null,null,0,2.68,-2.6,51.6,35.32,36.52,34.4,45.8],["2026-11-12",35.453,35.453,null,null,0,-0.23,-2.8,50.8,35.33,36.43,34.42,47.9],["2026-11-13",35.001,35.001,null,null,0,-1.27,-4.1,46.5,35.31,36.41,34.38,60.7],["2026-11-16",34.612,34.612,null,null,0,-1.11,-5.1,43.1,35.29,36.41,34.28,71.1],["2026-11-17",33.466,33.466,null,null,0,-3.31,-8.3,35.1,35.21,36.55,33.9,84.2],["2026-11-18",33.52,33.52,null,null,0,0.16,-8.1,35.7,35.15,36.61,33.62,83.3],["2026-11-19",33.422,33.422,null,null,0,-0.29,-8.4,35.1,35.08,36.59,33.38,84.1],["2026-11-20",31.933,31.933,null,null,0,-4.45,-12.5,27.1,34.96,36.87,32.74,93.7],["2026-11-23",33.173,33.173,null,null,0,3.88,-9.1,39.5,34.89,36.83,32.54,83.3],["2026-11-24",32.529,32.529,null,null,0,-1.94,-10.8,36.0,34.79,36.76,32.26,87.8],["2026-11-25",31.78,31.78,null,null,0,-2.3,-12.9,32.5,34.68,36.73,31.87,92.2],["2026-11-26",32.705,32.705,null,null,0,2.91,-10.4,40.3,34.6,36.56,31.72,84.5],["2026-11-27",33.277,33.277,null,null,0,1.75,-8.8,44.5,34.55,36.46,31.64,75.9],["2026-11-30",33.74,33.74,null,null,0,1.39,-7.5,47.8,34.52,36.3,31.64,69.5],["2026-12-01",33.922,33.922,null,null,0,0.54,-7.0,49.0,34.49,36.17,31.64,66.3],["2026-12-02",33.875,33.875,null,null,0,-0.14,-7.1,48.7,34.47,35.9,31.72,66.8],["2026-12-03",34.126,34.126,null,null,0,0.74,-6.5,50.6,34.45,35.87,31.72,60.7],["2026-12-04",33.792,33.792,null,null,0,-0.98,-7.4,48.0,34.43,35.83,31.71,67.9],["2026-12-07",null,33.373,33.243,33.503,1,-1.24,-8.5,45.0,34.39,35.69,31.69,73.0],["2026-12-08",null,33.526,33.341,33.71,1,0.46,-8.1,46.3,34.35,35.59,31.68,70.2],["2026-12-10",null,33.331,32.7,33.961,2,-0.58,-8.6,44.8,34.31,35.28,31.78,73.0]],"backtest":{"fund_code":"B-INNOTECHRMF","params":{"years":2.0,"nav_lag_days":2,"buy_score_threshold":60.0,"sell_score_threshold":24.0,"monthly_budget":10000.0,"pool_thb":260000.0,"front_end_fee_pct":0.0,"mode":"accumulate"},"start_date":"2024-11-05","end_date":"2026-12-04","trading_days":504,"strategies":[{"key":"pre_nav","name_th":"Pre-NAV Tactical (คาดการณ์ล่วงหน้า)","name_en":"Pre-NAV Tactical Dip-Buy","total_invested_thb":260000.0,"final_value_thb":330605.96,"profit_thb":70605.96,"return_on_invested_pct":27.16,"twr_pct":27.16,"cagr_pct":12.76,"max_drawdown_pct":-12.89,"sharpe_ratio":0.87,"avg_cost_thb":26.5749,"period_mean_nav_thb":30.0861,"cost_vs_mean_pct":-11.67,"num_trades":24,"equity_curve":[["2024-11-05",260000],["2024-11-29",260098],["2024-12-27",260053],["2025-01-24",260601],["2025-02-20",261830],["2025-03-18",259399],["2025-04-17",250942],["2025-05-16",271411],["2025-06-13",273598],["2025-07-09",280142],["2025-08-06",276977],["2025-09-03",280274],["2025-09-29",292896],["2025-10-27",301779],["2025-11-20",286218],["2025-12-18",292567],["2026-01-16",301694],["2026-02-11",296025],["2026-03-10",294756],["2026-04-03",286109],["2026-05-07",336977],["2026-06-04",351666],["2026-06-30",330501],["2026-07-24",321586],["2026-08-24",342602],["2026-09-17",344274],["2026-10-14",348690],["2026-11-11",347671],["2026-12-04",330606]]},{"key":"delayed_official","name_th":"รอ NAV ทางการ (ล่าช้า T+2)","name_en":"Delayed Official (T+2)","total_invested_thb":260000.0,"final_value_thb":328559.97,"profit_thb":68559.97,"return_on_invested_pct":26.37,"twr_pct":26.37,"cagr_pct":12.41,"max_drawdown_pct":-12.89,"sharpe_ratio":0.87,"avg_cost_thb":26.7404,"period_mean_nav_thb":30.0861,"cost_vs_mean_pct":-11.12,"num_trades":22,"equity_curve":[["2024-11-05",260000],["2024-11-29",260029],["2024-12-27",259984],["2025-01-24",260488],["2025-02-20",261218],["2025-03-18",259883],["2025-04-17",251125],["2025-05-16",271030],["2025-06-13",273050],["2025-07-09",279095],["2025-08-06",276209],["2025-09-03",279265],["2025-09-29",290967],["2025-10-27",299203],["2025-11-20",284764],["2025-12-18",290607],["2026-01-16",299154],["2026-02-11",293706],["2026-03-10",292736],["2026-04-03",284338],["2026-05-07",334892],["2026-06-04",349490],["2026-06-30",328456],["2026-07-24",319596],["2026-08-24",340482],["2026-09-17",342143],["2026-10-14",346532],["2026-11-11",345519],["2026-12-04",328560]]},{"key":"dca","name_th":"DCA รายเดือน (ต้นเดือน)","name_en":"Monthly DCA","total_invested_thb":260000.0,"final_value_thb":295282.87,"profit_thb":35282.87,"return_on_invested_pct":13.57,"twr_pct":13.57,"cagr_pct":6.57,"max_drawdown_pct":-12.4,"sharpe_ratio":0.59,"avg_cost_thb":29.7539,"period_mean_nav_thb":30.0861,"cost_vs_mean_pct":-1.1,"num_trades":26,"equity_curve":[["2024-11-05",260000],["2024-11-29",260215],["2024-12-27",259981],["2025-01-24",260447],["2025-02-20",261679],["2025-03-18",259025],["2025-04-17",253513],["2025-05-16",261969],["2025-06-13",263028],["2025-07-09",266313],["2025-08-06",264626],["2025-09-03",266458],["2025-09-29",274392],["2025-10-27",280416],["2025-11-20",269369],["2025-12-18",273531],["2026-01-16",279536],["2026-02-11",275260],["2026-03-10",274142],["2026-04-03",268463],["2026-05-07",302123],["2026-06-04",312158],["2026-06-30",296982],["2026-07-24",290147],["2026-08-24",306003],["2026-09-17",307258],["2026-10-14",310870],["2026-11-11",310048],["2026-12-04",295283]]},{"key":"buy_hold","name_th":"Buy & Hold (ซื้อก้อนเดียววันแรก)","name_en":"Lump-Sum Buy & Hold","total_invested_thb":260000.0,"final_value_thb":340484.04,"profit_thb":80484.04,"return_on_invested_pct":30.96,"twr_pct":30.96,"cagr_pct":14.44,"max_drawdown_pct":-19.36,"sharpe_ratio":0.8,"avg_cost_thb":25.8039,"period_mean_nav_thb":30.0861,"cost_vs_mean_pct":-14.23,"num_trades":1,"equity_curve":[["2024-11-05",260000],["2024-11-29",265600],["2024-12-27",264028],["2025-01-24",267516],["2025-02-20",275175],["2025-03-18",259844],["2025-04-17",234712],["2025-05-16",269329],["2025-06-13",272817],["2025-07-09",283251],["2025-08-06",278229],["2025-09-03",283271],["2025-09-29",302568],["2025-10-27",316150],["2025-11-20",292812],["2025-12-18",301441],["2026-01-16",313145],["2026-02-11",305792],["2026-03-10",303904],["2026-04-03",294657],["2026-05-07",347046],["2026-06-04",362174],["2026-06-30",340376],["2026-07-24",331195],["2026-08-24",352838],["2026-09-17",354560],["2026-10-14",359109],["2026-11-11",358059],["2026-12-04",340484]]}],"pre_nav_vs_delayed_return_diff_pct":0.79,"pre_nav_vs_delayed_cost_savings_bps":62.3,"pre_nav_vs_dca_cost_savings_bps":1196.2,"trade_log":[]}},"K-USXNDQ-A(A)":{"aum_thb":7771030866,"attribution":{"official_date":"2026-12-08","official_nav":43.506,"master_date":"2026-12-09","master_nav_at_official":649.73,"master_nav_latest":653.69,"master_bridge_return_pct":0.609,"fx_rate_at_official":33.85,"fx_rate_at_master":33.83,"fx_rate_latest":33.87,"layer1_date":"2026-12-09","layer1_nav":43.7641,"layer1_return_pct":0.593,"layer1_master_contrib_pct":0.609,"layer1_fx_contrib_pct":-0.002,"layer2_date":"2026-12-10","layer2_bottom_up_return_pct":0.0,"layer2_clock_return_pct":0.0,"layer2_blended_master_return_pct":0.0,"layer2_fx_return_pct":0.118,"layer2_futures_return_pct":-1.054,"layer2_nav":43.3682,"layer2_lower_ci":42.8149,"layer2_upper_ci":43.9214,"total_unannounced_return_pct":-0.317,"total_unannounced_diff_thb":-0.1378,"unannounced_days":2,"has_layer1_bridge":true,"has_layer2_nowcast":true,"valuation_note_th":"กองทุนอ้างอิง ETF ตลาดสหรัฐฯ ตัดยอดราคาปิดตลาดนิวยอร์ก (16:00 ET) จึงเชื่อมราคา Master ETF โดยตรงและเสริมด้วย Futures ล่วงหน้าช่วงเช้าไทย","waterfall_steps":[{"label":"Official NAV (2026-12-08)","sublabel":"ราคาประกาศทางการล่าสุด","value_nav":43.506,"delta_pct":0.0,"delta_thb":0.0,"kind":"base"},{"label":"Layer 1: กองทุนหลัก (2026-12-08→2026-12-09)","sublabel":"Master +0.61% × β=1.00","value_nav":43.7711,"delta_pct":0.609,"delta_thb":0.2651,"kind":"positive"},{"label":"Layer 1: ผลค่าเงิน THB/USD (96% Hedged)","sublabel":"FX β=0.04","value_nav":43.7641,"delta_pct":-0.002,"delta_thb":-0.001,"kind":"negative"},{"label":"Layer 2: หุ้น Top Holdings & Proxies (2026-12-09→2026-12-09)","sublabel":"Blended Master Est +0.00%","value_nav":43.7641,"delta_pct":0.0,"delta_thb":0.0,"kind":"positive"},{"label":"Layer 2+: Futures ล่าสุด (NQ=F)","sublabel":"Overnight -1.05%","value_nav":43.3722,"delta_pct":-0.895,"delta_thb":-0.3919,"kind":"negative"},{"label":"Layer 2: ค่าเงิน USD/THB ล่าสุด (33.83→33.87)","sublabel":"THB/USD +0.12%","value_nav":43.3682,"delta_pct":0.005,"delta_thb":0.002,"kind":"positive"},{"label":"Estimated Pre-NAV (2026-12-10)","sublabel":"ราคาคาดการณ์ปัจจุบันก่อน Cut-off 15:30 น.","value_nav":43.3682,"delta_pct":-0.317,"delta_thb":-0.1378,"kind":"total"}]},"holdings_attribution":[{"symbol":"NVDA","name":"NVIDIA Corp","region":"US","currency":"USD","weight_pct":8.5,"price_start":129.86,"price_latest":132.82,"usd_return_pct":2.279,"contribution_bps":19.37,"is_proxy":false},{"symbol":"AAPL","name":"Apple Inc","region":"US","currency":"USD","weight_pct":8.5,"price_start":354.05,"price_latest":352.27,"usd_return_pct":-0.503,"contribution_bps":-4.27,"is_proxy":false},{"symbol":"MSFT","name":"Microsoft Corp","region":"US","currency":"USD","weight_pct":8.0,"price_start":476.88,"price_latest":457.89,"usd_return_pct":-3.982,"contribution_bps":-31.86,"is_proxy":false},{"symbol":"AMZN","name":"Amazon.com Inc","region":"US","currency":"USD","weight_pct":5.5,"price_start":259.43,"price_latest":257.55,"usd_return_pct":-0.725,"contribution_bps":-3.99,"is_proxy":false},{"symbol":"AVGO","name":"Broadcom Inc","region":"US","currency":"USD","weight_pct":5.0,"price_start":312.04,"price_latest":316.37,"usd_return_pct":1.388,"contribution_bps":6.94,"is_proxy":false},{"symbol":"META","name":"Meta Platforms Inc","region":"US","currency":"USD","weight_pct":4.8,"price_start":660.62,"price_latest":651.17,"usd_return_pct":-1.43,"contribution_bps":-6.87,"is_proxy":false},{"symbol":"TSLA","name":"Tesla Inc","region":"US","currency":"USD","weight_pct":3.5,"price_start":364.7,"price_latest":349.02,"usd_return_pct":-4.299,"contribution_bps":-15.05,"is_proxy":false},{"symbol":"GOOGL","name":"Alphabet Inc","region":"US","currency":"USD","weight_pct":3.0,"price_start":284.55,"price_latest":282.54,"usd_return_pct":-0.706,"contribution_bps":-2.12,"is_proxy":false},{"symbol":"COST","name":"Costco Wholesale Corp","region":"US","currency":"USD","weight_pct":2.8,"price_start":1085.86,"price_latest":1081.25,"usd_return_pct":-0.425,"contribution_bps":-1.19,"is_proxy":false},{"symbol":"NFLX","name":"Netflix Inc","region":"US","currency":"USD","weight_pct":2.5,"price_start":59.46,"price_latest":59.94,"usd_return_pct":0.807,"contribution_bps":2.02,"is_proxy":false},{"symbol":"QQQ","name":"Invesco QQQ Trust (Remaining NDQ-100 Constituents)","region":"US","currency":"USD","weight_pct":47.7,"price_start":649.73,"price_latest":653.69,"usd_return_pct":0.609,"contribution_bps":29.07,"is_proxy":true}],"accuracy":{"layer1_r2":0.9973,"layer1_mae_pct":0.066,"layer1_rmse_pct":0.085,"layer1_directional_acc_pct":98.5,"implied_fx_hedge_pct":96.1,"beta_master":0.9999,"beta_fx":0.0388,"alpha_daily_bps":-1.39,"layer2_1d_r2":0.7592,"layer2_1d_mae_pct":0.628,"layer2_5d_corr":0.9705,"layer2_5d_mae_pct":0.556,"sample_days":200,"scatter_points":[[1.43,1.39],[-0.07,-0.04],[0.07,0.06],[-1.05,-0.98],[0.79,0.74],[-0.46,-0.56],[-1.29,-1.39],[-1.94,-2.0],[0.85,0.82],[-0.28,-0.31],[1.34,1.25],[1.15,1.09],[1.27,1.04],[-0.83,-0.77],[2.63,2.88],[1.74,1.61],[0.99,0.86],[-0.89,-0.82],[1.69,1.58],[1.35,1.41],[3.33,3.25],[-0.17,-0.34],[1.68,1.66],[0.31,0.28],[-1.69,-1.61],[-1.61,-1.43],[-0.45,-0.36],[-1.67,-1.66],[0.04,0.1],[1.05,1.11],[-0.65,-0.65],[-0.87,-0.79],[0.33,0.3],[-2.65,-2.48],[-2.9,-2.83],[-3.59,-3.46],[1.4,1.35],[-2.7,-2.67],[7.01,6.97],[1.71,1.79]],"recent_validation_rows":[{"date":"2026-12-08","actual_nav":43.506,"pred_nav":43.5784,"actual_ret_pct":-0.888,"pred_ret_pct":-0.723,"error_pct":0.165},{"date":"2026-12-04","actual_nav":43.8957,"pred_nav":43.844,"actual_ret_pct":-2.567,"pred_ret_pct":-2.682,"error_pct":-0.115},{"date":"2026-12-03","actual_nav":45.0521,"pred_nav":45.0766,"actual_ret_pct":0.829,"pred_ret_pct":0.884,"error_pct":0.055},{"date":"2026-12-02","actual_nav":44.6816,"pred_nav":44.6229,"actual_ret_pct":-0.438,"pred_ret_pct":-0.569,"error_pct":-0.131},{"date":"2026-12-01","actual_nav":44.8781,"pred_nav":44.9118,"actual_ret_pct":1.711,"pred_ret_pct":1.787,"error_pct":0.076},{"date":"2026-11-30","actual_nav":44.1232,"pred_nav":44.0493,"actual_ret_pct":1.241,"pred_ret_pct":1.072,"error_pct":-0.17}]},"zone":{"score":82.46,"label_th":"โซนน่าซื้อมาก (Strong Buy)","label_en":"Strong Buy","signal_color":"emerald","official_score":82.36,"official_label_th":"โซนน่าซื้อมาก (Strong Buy)","information_gap_pct":-0.317,"official_nav":43.506,"estimated_nav":43.3682,"buy_zone_low":41.8723,"buy_zone_high":45.3437,"deep_value_price":41.164,"fair_value_price":45.7094,"take_profit_price":50.7232,"support_levels":[41.664,38.1818],"resistance_levels":[44.2879,44.9964,45.693],"drawdown_from_52w_high_pct":-15.184,"high_52w_nav":51.1323,"low_52w_nav":38.1818,"rsi_14":43.26,"zscore_60":-1.338,"percentile_1y":41.7,"ema_20":44.2879,"ema_50":45.7094,"ema_200":45.693,"bb_upper":46.2784,"bb_lower":41.664,"reasons_th":["ราคาคาดการณ์ล่วงหน้า (43.3682 บาท) เคลื่อนไหวใกล้เคียง NAV ทางการ (43.5060 บาท) ที่ -0.32%","ราคาย่อตัวจากจุดสูงสุดรอบ 52 สัปดาห์ (51.1323 บาท) มาแล้ว -15.18% เข้าเขตส่วนลดน่าสะสม","RSI(14) อยู่ที่ 43.3 และ Z-Score 60 วันอยู่ที่ -1.34σ (ระดับเปอร์เซ็นไทล์ 42% ในรอบ 1 ปี)","โครงสร้างแนวโน้ม: ราคาอยู่ต่ำกว่าเส้น EMA50 และ EMA200 (เน้นแบ่งไม้รอโซนลึก)"]},"series":[["2025-10-27",43.26,43.26,null,null,0,1.75,0.0,68.1,40.88,42.84,40.71,15.2],["2025-10-31",43.286,43.286,null,null,0,0.47,-0.9,64.0,41.26,43.76,40.58,21.7],["2025-11-06",42.084,42.084,null,null,0,-1.89,-3.7,48.9,41.47,44.02,40.71,44.5],["2025-11-13",41.835,41.835,null,null,0,-2.03,-4.2,46.4,41.6,43.93,41.11,49.8],["2025-11-19",41.27,41.27,null,null,0,0.54,-5.5,42.6,41.57,44.01,40.93,59.4],["2025-11-25",41.854,41.854,null,null,0,0.49,-4.2,50.4,41.51,44.12,40.3,47.8],["2025-12-02",42.643,42.643,null,null,0,0.81,-2.4,56.5,41.64,43.55,40.47,36.2],["2025-12-09",42.771,42.771,null,null,0,0.13,-2.1,57.5,41.8,43.46,40.54,35.1],["2025-12-16",41.861,41.861,null,null,0,0.27,-4.2,46.6,41.84,43.37,40.53,53.8],["2025-12-22",42.336,42.336,null,null,0,0.31,-3.1,53.0,41.84,43.41,40.66,43.9],["2025-12-29",42.423,42.423,null,null,0,-0.37,-2.9,53.2,41.95,43.19,41.45,43.5],["2026-01-07",42.582,42.582,null,null,0,0.07,-2.5,55.1,42.02,43.19,41.45,40.9],["2026-01-13",42.753,42.753,null,null,0,-0.08,-2.1,56.6,42.11,43.17,41.44,38.3],["2026-01-20",41.477,41.477,null,null,0,-2.15,-5.0,38.3,42.12,43.17,41.47,70.2],["2026-01-26",42.603,42.603,null,null,0,0.34,-2.5,54.1,42.15,43.0,41.85,42.5],["2026-01-30",42.378,42.378,null,null,0,-1.14,-3.0,49.1,42.25,43.18,41.79,49.0],["2026-02-05",40.804,40.804,null,null,0,-1.29,-6.6,34.1,42.17,43.46,41.22,81.0],["2026-02-11",41.742,41.742,null,null,0,0.25,-4.4,45.9,42.1,43.3,41.0,59.7],["2026-02-18",41.275,41.275,null,null,0,0.77,-5.5,43.5,41.94,43.34,40.52,68.3],["2026-02-24",41.369,41.369,null,null,0,1.03,-5.3,46.5,41.84,43.13,40.27,63.3],["2026-03-02",41.453,41.453,null,null,0,0.21,-5.1,47.8,41.8,42.35,40.56,61.8],["2026-03-09",41.478,41.478,null,null,0,1.34,-5.0,48.9,41.74,42.01,40.76,59.7],["2026-03-13",40.525,40.525,null,null,0,-0.52,-7.2,39.1,41.63,41.92,40.58,78.6],["2026-03-19",40.525,40.525,null,null,0,-0.19,-7.2,41.1,41.51,41.97,40.43,76.3],["2026-03-25",40.205,40.205,null,null,0,0.69,-8.0,41.9,41.29,42.18,39.76,75.8],["2026-03-31",39.507,39.507,null,null,0,3.47,-9.6,42.7,40.93,42.36,38.49,78.6],["2026-04-08",41.253,41.253,null,null,0,2.63,-5.6,56.8,40.85,41.95,38.48,49.1],["2026-04-17",44.065,44.065,null,null,0,1.27,0.0,71.8,41.13,43.34,37.76,13.2],["2026-04-23",44.288,44.288,null,null,0,-0.49,-0.5,69.6,41.57,45.23,37.19,16.2],["2026-04-29",44.987,44.987,null,null,0,0.66,-0.4,69.6,42.07,46.95,37.44,15.6],["2026-05-07",47.148,47.148,null,null,0,-0.17,-0.2,77.5,42.74,48.16,39.31,11.0],["2026-05-13",48.506,48.506,null,null,0,1.04,0.0,78.1,43.56,49.41,41.24,10.5],["2026-05-19",47.64,47.64,null,null,0,-0.61,-2.5,66.0,44.24,49.86,42.98,24.1],["2026-05-26",49.582,49.582,null,null,0,1.7,0.0,75.0,44.92,50.32,44.4,12.2],["2026-06-02",50.616,50.616,null,null,0,1.03,0.0,78.6,45.68,50.82,45.92,11.8],["2026-06-09",48.018,48.018,null,null,0,-1.14,-5.1,52.0,46.11,50.52,47.06,41.3],["2026-06-15",50.347,50.347,null,null,0,3.0,-0.5,62.8,46.51,50.84,46.92,21.2],["2026-06-22",50.084,50.084,null,null,0,-0.17,-1.1,59.1,46.97,51.07,47.29,26.4],["2026-06-26",48.046,48.046,null,null,0,-1.13,-5.1,48.0,47.17,51.05,47.11,48.2],["2026-07-02",48.38,48.38,null,null,0,-1.66,-4.4,48.9,47.47,50.68,47.13,46.8],["2026-07-09",49.024,49.024,null,null,0,1.65,-3.1,52.4,47.63,50.5,47.28,41.1],["2026-07-15",48.62,48.62,null,null,0,-0.31,-3.9,50.0,47.79,50.15,47.62,46.3],["2026-07-21",47.997,47.997,null,null,0,1.97,-5.2,48.0,47.74,49.83,47.07,53.4],["2026-07-27",46.092,46.092,null,null,0,-0.39,-8.9,38.2,47.59,50.16,46.1,79.5],["2026-08-04",48.872,48.872,null,null,0,3.39,-3.4,56.9,47.54,49.73,45.75,40.7],["2026-08-10",48.588,48.588,null,null,0,-0.4,-4.0,54.4,47.68,49.66,45.78,45.9],["2026-08-17",49.166,49.166,null,null,0,-0.27,-2.9,57.2,47.89,49.91,45.69,38.8],["2026-08-21",47.984,47.984,null,null,0,0.27,-5.2,48.2,47.92,49.99,45.86,57.0],["2026-08-27",48.532,48.532,null,null,0,1.44,-4.1,53.5,47.92,49.8,46.52,47.5],["2026-09-02",47.788,47.788,null,null,0,0.26,-5.6,47.0,47.93,49.35,47.29,59.1],["2026-09-09",48.149,48.149,null,null,0,-0.32,-4.9,50.1,47.98,49.27,47.27,52.8],["2026-09-15",47.405,47.405,null,null,0,-0.65,-6.3,43.4,47.94,48.63,47.38,66.2],["2026-09-21",49.925,49.925,null,null,0,2.8,-1.4,65.4,48.04,49.19,46.99,23.2],["2026-09-25",50.136,50.136,null,null,0,0.4,-0.9,64.4,48.34,50.39,46.64,23.1],["2026-09-30",49.8,49.8,null,null,0,0.2,-1.6,59.9,48.49,50.75,46.78,30.0],["2026-10-01",49.966,49.966,null,null,0,0.33,-1.3,61.3,48.55,50.87,46.88,27.7],["2026-10-02",50.443,50.443,null,null,0,0.96,-0.3,65.0,48.62,51.07,46.89,20.8],["2026-10-05",50.89,50.89,null,null,0,0.89,0.0,68.0,48.71,51.33,46.88,17.0],["2026-10-06",51.132,51.132,null,null,0,0.48,0.0,69.6,48.81,51.61,46.89,15.9],["2026-10-07",51.027,51.027,null,null,0,-0.21,-0.2,68.0,48.89,51.82,46.97,18.1],["2026-10-08",50.294,50.294,null,null,0,-1.44,-1.6,58.3,48.95,51.84,47.21,31.1],["2026-10-09",50.53,50.53,null,null,0,0.47,-1.2,60.3,49.01,51.9,47.39,27.8],["2026-10-14",48.961,48.961,null,null,0,-3.11,-4.2,45.0,49.01,51.81,47.61,52.2],["2026-10-15",48.931,48.931,null,null,0,-0.06,-4.3,44.8,49.01,51.64,47.93,52.7],["2026-10-19",48.23,48.23,null,null,0,-1.43,-5.7,39.6,48.98,51.5,48.15,64.8],["2026-10-20",48.169,48.169,null,null,0,-0.12,-5.8,39.2,48.94,51.51,48.13,65.7],["2026-10-21",48.714,48.714,null,null,0,1.13,-4.7,44.9,48.93,51.5,48.16,55.1],["2026-10-22",47.3,47.3,null,null,0,-2.9,-7.5,35.6,48.87,51.7,47.7,76.5],["2026-10-26",47.817,47.817,null,null,0,1.09,-6.5,40.4,48.83,51.71,47.44,68.8],["2026-10-27",48.44,48.44,null,null,0,1.3,-5.3,45.7,48.81,51.69,47.32,57.4],["2026-10-28",48.715,48.715,null,null,0,0.57,-4.7,47.9,48.81,51.64,47.24,53.1],["2026-10-29",48.019,48.019,null,null,0,-1.43,-6.1,43.2,48.78,51.59,47.07,65.6],["2026-10-30",46.296,46.296,null,null,0,-3.59,-9.5,34.1,48.68,51.78,46.56,86.7],["2026-11-02",45.634,45.634,null,null,0,-1.43,-10.8,31.4,48.56,51.98,45.95,89.6],["2026-11-03",45.943,45.943,null,null,0,0.68,-10.2,34.0,48.46,52.04,45.51,87.0],["2026-11-04",46.346,46.346,null,null,0,0.88,-9.4,37.4,48.38,51.97,45.21,83.3],["2026-11-05",43.327,43.327,null,null,0,-6.51,-15.3,26.4,48.18,52.21,44.27,96.8],["2026-11-06",43.934,43.934,null,null,0,1.4,-14.1,30.8,48.01,52.08,43.7,94.0],["2026-11-09",45.422,45.422,null,null,0,3.39,-11.2,40.3,47.91,51.65,43.56,83.8],["2026-11-10",45.093,45.093,null,null,0,-0.72,-11.8,39.0,47.8,51.17,43.44,85.7],["2026-11-12",46.155,46.155,null,null,0,2.35,-9.7,45.0,47.74,50.73,43.46,76.0],["2026-11-13",45.622,45.622,null,null,0,-1.15,-10.8,42.7,47.65,50.18,43.53,79.5],["2026-11-16",44.39,44.39,null,null,0,-2.7,-13.2,38.0,47.52,49.97,43.28,88.2],["2026-11-17",44.046,44.046,null,null,0,-0.77,-13.9,36.7,47.39,49.73,43.03,89.7],["2026-11-18",44.279,44.279,null,null,0,0.53,-13.4,38.2,47.27,49.54,42.83,87.7],["2026-11-19",43.27,43.27,null,null,0,-2.28,-15.4,34.5,47.11,49.39,42.49,92.8],["2026-11-20",40.794,40.794,null,null,0,-5.72,-20.2,27.4,46.86,49.42,41.66,97.7],["2026-11-23",43.655,43.655,null,null,0,7.01,-14.6,42.1,46.74,49.23,41.49,86.0],["2026-11-24",42.753,42.753,null,null,0,-2.07,-16.4,39.4,46.58,48.97,41.25,90.2],["2026-11-25",42.516,42.516,null,null,0,-0.55,-16.9,38.7,46.42,48.51,41.11,90.6],["2026-11-27",43.582,43.582,null,null,0,2.51,-14.8,43.6,46.31,47.82,41.29,83.7],["2026-11-30",44.123,44.123,null,null,0,1.24,-13.7,46.0,46.22,47.21,41.51,79.1],["2026-12-01",44.878,44.878,null,null,0,1.71,-12.2,49.2,46.17,47.01,41.56,72.5],["2026-12-02",44.682,44.682,null,null,0,-0.44,-12.6,48.4,46.11,46.9,41.58,73.8],["2026-12-03",45.052,45.052,null,null,0,0.83,-11.9,50.0,46.07,46.77,41.62,70.2],["2026-12-04",43.896,43.896,null,null,0,-2.57,-14.2,45.2,45.99,46.45,41.69,79.7],["2026-12-08",43.506,43.506,null,null,0,-0.89,-14.9,43.6,45.89,46.45,41.71,82.4],["2026-12-09",null,43.764,43.661,43.867,1,0.59,-14.4,45.0,45.8,46.45,41.7,79.8],["2026-12-10",null,43.368,42.815,43.921,3,-0.9,-15.2,43.3,45.71,46.28,41.66,82.5]],"backtest":{"fund_code":"K-USXNDQ-A(A)","params":{"years":2.0,"nav_lag_days":1,"buy_score_threshold":60.0,"sell_score_threshold":24.0,"monthly_budget":10000.0,"pool_thb":270000.0,"front_end_fee_pct":0.0,"mode":"accumulate"},"start_date":"2024-10-01","end_date":"2026-12-08","trading_days":504,"strategies":[{"key":"pre_nav","name_th":"Pre-NAV Tactical (คาดการณ์ล่วงหน้า)","name_en":"Pre-NAV Tactical Dip-Buy","total_invested_thb":270000.0,"final_value_thb":325048.08,"profit_thb":55048.08,"return_on_invested_pct":20.39,"twr_pct":20.39,"cagr_pct":9.72,"max_drawdown_pct":-20.22,"sharpe_ratio":0.6,"avg_cost_thb":36.1381,"period_mean_nav_thb":41.2512,"cost_vs_mean_pct":-12.4,"num_trades":21,"equity_curve":[["2024-10-01",270000],["2024-10-29",270292],["2024-11-25",270402],["2024-12-24",270727],["2025-01-24",271277],["2025-02-21",271063],["2025-03-19",268245],["2025-04-21",255317],["2025-05-20",284034],["2025-06-18",286327],["2025-07-17",297199],["2025-08-15",302033],["2025-09-11",303565],["2025-10-07",310765],["2025-11-04",315243],["2025-12-02",315985],["2026-01-05",313798],["2026-01-30",315031],["2026-02-26",309922],["2026-03-25",300387],["2026-04-27",337122],["2026-05-26",370442],["2026-06-24",360473],["2026-07-21",358600],["2026-08-19",360372],["2026-09-15",354180],["2026-10-09",377528],["2026-11-10",336909],["2026-12-08",325048]]},{"key":"delayed_official","name_th":"รอ NAV ทางการ (ล่าช้า T+1)","name_en":"Delayed Official (T+1)","total_invested_thb":270000.0,"final_value_thb":324798.9,"profit_thb":54798.9,"return_on_invested_pct":20.3,"twr_pct":20.3,"cagr_pct":9.68,"max_drawdown_pct":-20.22,"sharpe_ratio":0.6,"avg_cost_thb":36.1658,"period_mean_nav_thb":41.2512,"cost_vs_mean_pct":-12.33,"num_trades":21,"equity_curve":[["2024-10-01",270000],["2024-10-29",270277],["2024-11-25",270387],["2024-12-24",270711],["2025-01-24",271354],["2025-02-21",271140],["2025-03-19",267586],["2025-04-21",255579],["2025-05-20",283820],["2025-06-18",286110],["2025-07-17",296970],["2025-08-15",301798],["2025-09-11",303329],["2025-10-07",310521],["2025-11-04",315234],["2025-12-02",315804],["2026-01-05",313475],["2026-01-30",314578],["2026-02-26",309696],["2026-03-25",300156],["2026-04-27",336863],["2026-05-26",370158],["2026-06-24",360197],["2026-07-21",358325],["2026-08-19",360096],["2026-09-15",353908],["2026-10-09",377239],["2026-11-10",336651],["2026-12-08",324799]]},{"key":"dca","name_th":"DCA รายเดือน (ต้นเดือน)","name_en":"Monthly DCA","total_invested_thb":270000.0,"final_value_thb":289796.65,"profit_thb":19796.65,"return_on_invested_pct":7.33,"twr_pct":7.33,"cagr_pct":3.6,"max_drawdown_pct":-19.34,"sharpe_ratio":0.31,"avg_cost_thb":40.534,"period_mean_nav_thb":41.2512,"cost_vs_mean_pct":-1.74,"num_trades":27,"equity_curve":[["2024-10-01",270000],["2024-10-29",270389],["2024-11-25",270921],["2024-12-24",272026],["2025-01-24",272208],["2025-02-21",271992],["2025-03-19",267269],["2025-04-21",260752],["2025-05-20",272837],["2025-06-18",273829],["2025-07-17",279409],["2025-08-15",282400],["2025-09-11",283592],["2025-10-07",288222],["2025-11-04",291098],["2025-12-02",291348],["2026-01-05",289584],["2026-01-30",290325],["2026-02-26",286246],["2026-03-25",280197],["2026-04-27",304760],["2026-05-26",327666],["2026-06-24",320264],["2026-07-21",318668],["2026-08-19",320199],["2026-09-15",315330],["2026-10-09",334253],["2026-11-10",300323],["2026-12-08",289797]]},{"key":"buy_hold","name_th":"Buy & Hold (ซื้อก้อนเดียววันแรก)","name_en":"Lump-Sum Buy & Hold","total_invested_thb":270000.0,"final_value_thb":341373.27,"profit_thb":71373.27,"return_on_invested_pct":26.43,"twr_pct":26.43,"cagr_pct":12.44,"max_drawdown_pct":-22.44,"sharpe_ratio":0.61,"avg_cost_thb":34.4099,"period_mean_nav_thb":41.2512,"cost_vs_mean_pct":-16.58,"num_trades":1,"equity_curve":[["2024-10-01",270000],["2024-10-29",280505],["2024-11-25",284468],["2024-12-24",296160],["2025-01-24",294768],["2025-02-21",292370],["2025-03-19",267732],["2025-04-21",241282],["2025-05-20",286887],["2025-06-18",290367],["2025-07-17",306868],["2025-08-15",314204],["2025-09-11",316529],["2025-10-07",327456],["2025-11-04",334252],["2025-12-02",334602],["2026-01-05",331156],["2026-01-30",332522],["2026-02-26",325519],["2026-03-25",315473],["2026-04-27",354053],["2026-05-26",389048],["2026-06-24",378578],["2026-07-21",376611],["2026-08-19",378471],["2026-09-15",371968],["2026-10-09",396489],["2026-11-10",353830],["2026-12-08",341373]]}],"pre_nav_vs_delayed_return_diff_pct":0.09,"pre_nav_vs_delayed_cost_savings_bps":7.7,"pre_nav_vs_dca_cost_savings_bps":1216.4,"trade_log":[]}},"SCBS&P500":{"aum_thb":12325706352,"attribution":{"official_date":"2026-12-08","official_nav":27.244,"master_date":"2026-12-09","master_nav_at_official":727.56,"master_nav_latest":727.78,"master_bridge_return_pct":0.03,"fx_rate_at_official":33.85,"fx_rate_at_master":33.83,"fx_rate_latest":33.87,"layer1_date":"2026-12-09","layer1_nav":27.226,"layer1_return_pct":-0.066,"layer1_master_contrib_pct":0.027,"layer1_fx_contrib_pct":-0.012,"layer2_date":"2026-12-10","layer2_bottom_up_return_pct":0.0,"layer2_clock_return_pct":0.0,"layer2_blended_master_return_pct":0.0,"layer2_fx_return_pct":0.118,"layer2_futures_return_pct":-0.616,"layer2_nav":27.0814,"layer2_lower_ci":26.6608,"layer2_upper_ci":27.502,"total_unannounced_return_pct":-0.597,"total_unannounced_diff_thb":-0.1626,"unannounced_days":2,"has_layer1_bridge":true,"has_layer2_nowcast":true,"valuation_note_th":"กองทุนอ้างอิง ETF ตลาดสหรัฐฯ ตัดยอดราคาปิดตลาดนิวยอร์ก (16:00 ET) จึงเชื่อมราคา Master ETF โดยตรงและเสริมด้วย Futures ล่วงหน้าช่วงเช้าไทย","waterfall_steps":[{"label":"Official NAV (2026-12-08)","sublabel":"ราคาประกาศทางการล่าสุด","value_nav":27.244,"delta_pct":0.0,"delta_thb":0.0,"kind":"base"},{"label":"Layer 1: กองทุนหลัก (2026-12-08→2026-12-09)","sublabel":"Master +0.03% × β=0.90","value_nav":27.2514,"delta_pct":0.027,"delta_thb":0.0074,"kind":"positive"},{"label":"Layer 1: ผลค่าเงิน THB/USD (80% Hedged)","sublabel":"FX β=0.20","value_nav":27.226,"delta_pct":-0.012,"delta_thb":-0.0032,"kind":"negative"},{"label":"Layer 2: หุ้น Top Holdings & Proxies (2026-12-09→2026-12-09)","sublabel":"Blended Master Est +0.00%","value_nav":27.226,"delta_pct":0.0,"delta_thb":0.0,"kind":"positive"},{"label":"Layer 2+: Futures ล่าสุด (ES=F)","sublabel":"Overnight -0.62%","value_nav":27.0974,"delta_pct":-0.472,"delta_thb":-0.1286,"kind":"negative"},{"label":"Layer 2: ค่าเงิน USD/THB ล่าสุด (33.83→33.87)","sublabel":"THB/USD +0.12%","value_nav":27.0814,"delta_pct":0.023,"delta_thb":0.0063,"kind":"positive"},{"label":"Estimated Pre-NAV (2026-12-10)","sublabel":"ราคาคาดการณ์ปัจจุบันก่อน Cut-off 15:30 น.","value_nav":27.0814,"delta_pct":-0.597,"delta_thb":-0.1626,"kind":"total"}]},"holdings_attribution":[{"symbol":"AAPL","name":"Apple Inc","region":"US","currency":"USD","weight_pct":7.0,"price_start":354.05,"price_latest":352.27,"usd_return_pct":-0.503,"contribution_bps":-3.52,"is_proxy":false},{"symbol":"NVDA","name":"NVIDIA Corp","region":"US","currency":"USD","weight_pct":6.5,"price_start":129.86,"price_latest":132.82,"usd_return_pct":2.279,"contribution_bps":14.82,"is_proxy":false},{"symbol":"MSFT","name":"Microsoft Corp","region":"US","currency":"USD","weight_pct":6.3,"price_start":476.88,"price_latest":457.89,"usd_return_pct":-3.982,"contribution_bps":-25.09,"is_proxy":false},{"symbol":"AMZN","name":"Amazon.com Inc","region":"US","currency":"USD","weight_pct":3.8,"price_start":259.43,"price_latest":257.55,"usd_return_pct":-0.725,"contribution_bps":-2.75,"is_proxy":false},{"symbol":"META","name":"Meta Platforms Inc","region":"US","currency":"USD","weight_pct":2.6,"price_start":660.62,"price_latest":651.17,"usd_return_pct":-1.43,"contribution_bps":-3.72,"is_proxy":false},{"symbol":"GOOGL","name":"Alphabet Inc","region":"US","currency":"USD","weight_pct":2.2,"price_start":284.55,"price_latest":282.54,"usd_return_pct":-0.706,"contribution_bps":-1.55,"is_proxy":false},{"symbol":"BRK-B","name":"Berkshire Hathaway Inc","region":"US","currency":"USD","weight_pct":1.7,"price_start":577.37,"price_latest":571.49,"usd_return_pct":-1.018,"contribution_bps":-1.73,"is_proxy":false},{"symbol":"AVGO","name":"Broadcom Inc","region":"US","currency":"USD","weight_pct":1.7,"price_start":312.04,"price_latest":316.37,"usd_return_pct":1.388,"contribution_bps":2.36,"is_proxy":false},{"symbol":"TSLA","name":"Tesla Inc","region":"US","currency":"USD","weight_pct":1.6,"price_start":364.7,"price_latest":349.02,"usd_return_pct":-4.299,"contribution_bps":-6.88,"is_proxy":false},{"symbol":"JPM","name":"JPMorgan Chase & Co","region":"US","currency":"USD","weight_pct":1.3,"price_start":311.53,"price_latest":312.69,"usd_return_pct":0.372,"contribution_bps":0.48,"is_proxy":false},{"symbol":"IVV","name":"iShares Core S&P 500 ETF (Remaining S&P 500)","region":"US","currency":"USD","weight_pct":65.1,"price_start":727.56,"price_latest":727.78,"usd_return_pct":0.03,"contribution_bps":1.97,"is_proxy":true}],"accuracy":{"layer1_r2":0.799,"layer1_mae_pct":0.132,"layer1_rmse_pct":0.48,"layer1_directional_acc_pct":95.0,"implied_fx_hedge_pct":80.4,"beta_master":0.9023,"beta_fx":0.1964,"alpha_daily_bps":-8.18,"layer2_1d_r2":0.6889,"layer2_1d_mae_pct":0.408,"layer2_5d_corr":0.9775,"layer2_5d_mae_pct":0.452,"sample_days":200,"scatter_points":[[0.48,0.51],[-0.13,0.14],[0.63,0.56],[-0.11,-0.15],[0.47,0.47],[0.53,0.45],[0.35,0.29],[0.13,0.1],[0.71,0.58],[-0.14,-0.06],[-0.13,-0.19],[-1.37,-1.28],[0.57,0.46],[0.63,0.66],[2.98,2.9],[0.9,0.8],[1.31,1.25],[0.75,0.72],[1.02,0.95],[-2.41,-2.22],[-0.59,-0.57],[-0.03,-0.11],[-0.1,-0.22],[-0.37,-0.3],[0.88,0.71],[2.07,1.8],[-0.32,-0.3],[-0.84,-0.8],[-0.48,-0.44],[-0.41,-0.41],[1.12,0.87],[-0.26,-0.22],[0.54,0.39],[0.25,0.14],[0.12,0.09],[-0.55,-0.5],[2.26,2.04],[-1.92,-1.72],[4.54,4.05],[0.95,0.78]],"recent_validation_rows":[{"date":"2026-12-08","actual_nav":27.244,"pred_nav":27.2623,"actual_ret_pct":-0.602,"pred_ret_pct":-0.535,"error_pct":0.067},{"date":"2026-12-04","actual_nav":27.409,"pred_nav":27.4031,"actual_ret_pct":-1.507,"pred_ret_pct":-1.529,"error_pct":-0.021},{"date":"2026-12-03","actual_nav":27.8285,"pred_nav":27.8233,"actual_ret_pct":0.022,"pred_ret_pct":0.003,"error_pct":-0.019},{"date":"2026-12-02","actual_nav":27.8224,"pred_nav":27.8039,"actual_ret_pct":-0.008,"pred_ret_pct":-0.074,"error_pct":-0.066},{"date":"2026-12-01","actual_nav":27.8246,"pred_nav":27.7772,"actual_ret_pct":0.95,"pred_ret_pct":0.778,"error_pct":-0.172},{"date":"2026-11-30","actual_nav":27.5628,"pred_nav":27.5247,"actual_ret_pct":0.425,"pred_ret_pct":0.286,"error_pct":-0.139}]},"zone":{"score":82.41,"label_th":"โซนน่าซื้อมาก (Strong Buy)","label_en":"Strong Buy","signal_color":"emerald","official_score":80.15,"official_label_th":"โซนน่าซื้อมาก (Strong Buy)","information_gap_pct":-0.597,"official_nav":27.244,"estimated_nav":27.0814,"buy_zone_low":26.4807,"buy_zone_high":27.8565,"deep_value_price":25.975,"fair_value_price":28.0811,"take_profit_price":30.9405,"support_levels":[26.349,26.0406],"resistance_levels":[27.4472,27.5622,28.0811],"drawdown_from_52w_high_pct":-13.173,"high_52w_nav":31.19,"low_52w_nav":26.0406,"rsi_14":40.24,"zscore_60":-1.615,"percentile_1y":4.4,"ema_20":27.5622,"ema_50":28.0811,"ema_200":28.5833,"bb_upper":28.5484,"bb_lower":26.349,"reasons_th":["ราคาคาดการณ์ล่วงหน้า (27.0814 บาท) ลดลงต่ำกว่า NAV ทางการล่าสุด ณ 2026-12-08 (27.2440 บาท) อยู่ -0.60%","ราคาย่อตัวจากจุดสูงสุดรอบ 52 สัปดาห์ (31.1900 บาท) มาแล้ว -13.17% เข้าเขตส่วนลดน่าสะสม","RSI(14) อยู่ที่ 40.2 และ Z-Score 60 วันอยู่ที่ -1.61σ (ระดับเปอร์เซ็นไทล์ 4% ในรอบ 1 ปี)","โครงสร้างแนวโน้ม: ราคาอยู่ต่ำกว่าเส้น EMA50 และ EMA200 (เน้นแบ่งไม้รอโซนลึก)"]},"series":[["2025-11-13",29.319,29.319,null,null,0,-1.64,-2.3,47.5,29.16,30.18,28.93,45.9],["2025-11-19",28.901,28.901,null,null,0,0.36,-3.7,41.0,29.14,30.23,28.81,59.7],["2025-11-25",29.395,29.395,null,null,0,0.85,-2.1,52.8,29.11,30.2,28.55,41.8],["2025-12-01",29.58,29.58,null,null,0,-0.52,-1.4,54.8,29.19,30.07,28.59,36.8],["2025-12-08",29.688,29.688,null,null,0,-0.19,-1.1,56.2,29.26,30.17,28.6,33.9],["2025-12-15",28.249,28.249,null,null,0,-0.18,-5.9,32.0,29.18,30.2,28.19,81.4],["2025-12-19",28.297,28.297,null,null,0,0.84,-5.7,38.0,29.02,30.35,27.67,75.8],["2025-12-25",28.633,28.633,null,null,0,-0.02,-4.6,45.3,28.95,30.29,27.58,63.2],["2026-01-05",28.498,28.498,null,null,0,0.02,-5.0,42.6,28.89,29.9,27.54,66.5],["2026-01-09",28.748,28.748,null,null,0,0.63,-4.2,50.5,28.85,29.19,27.82,55.6],["2026-01-15",28.679,28.679,null,null,0,0.23,-4.4,48.5,28.83,28.97,28.05,57.9],["2026-01-21",28.36,28.36,null,null,0,1.09,-5.5,42.7,28.77,28.89,28.26,66.9],["2026-01-27",28.765,28.765,null,null,0,0.38,-4.2,53.5,28.75,28.9,28.26,51.5],["2026-02-02",28.775,28.775,null,null,0,0.53,-4.1,53.7,28.74,28.95,28.29,50.5],["2026-02-06",28.57,28.57,null,null,0,1.86,-4.8,49.6,28.69,28.98,28.15,56.1],["2026-02-12",28.14,28.14,null,null,0,-1.5,-6.2,40.6,28.66,28.96,28.1,70.6],["2026-02-18",28.337,28.337,null,null,0,0.52,-5.6,46.4,28.59,28.94,28.03,61.6],["2026-02-24",28.36,28.36,null,null,0,0.71,-5.5,48.3,28.55,28.87,27.97,59.1],["2026-03-02",28.355,28.355,null,null,0,0.06,-5.5,48.0,28.53,28.73,28.0,58.8],["2026-03-09",28.038,28.038,null,null,0,0.89,-6.6,43.0,28.47,28.73,27.88,70.0],["2026-03-13",27.37,27.37,null,null,0,-0.5,-8.8,31.7,28.35,28.75,27.54,84.9],["2026-03-19",27.283,27.283,null,null,0,-0.24,-9.1,34.4,28.22,28.81,27.2,83.9],["2026-03-25",27.233,27.233,null,null,0,0.57,-9.3,39.3,28.06,28.76,26.76,80.6],["2026-03-31",26.927,26.927,null,null,0,2.79,-10.3,42.1,27.83,28.52,26.24,79.7],["2026-04-07",27.257,27.257,null,null,0,0.41,-9.2,47.8,27.73,28.09,26.31,69.7],["2026-04-16",28.89,28.89,null,null,0,3.05,-3.7,68.6,27.81,28.51,26.1,29.7],["2026-04-22",29.283,29.283,null,null,0,1.05,-2.4,69.2,28.01,29.57,25.7,24.9],["2026-04-28",29.296,29.296,null,null,0,-0.48,-2.4,66.5,28.2,30.32,25.85,27.6],["2026-05-06",30.209,30.209,null,null,0,1.31,0.0,75.5,28.43,30.63,26.81,13.3],["2026-05-12",30.366,30.366,null,null,0,-0.17,-0.2,74.2,28.71,30.82,27.89,15.1],["2026-05-18",30.377,30.377,null,null,0,-0.09,-1.3,67.6,28.98,30.93,28.69,22.7],["2026-05-22",30.672,30.672,null,null,0,0.41,-0.3,69.0,29.2,31.08,29.06,19.1],["2026-05-28",31.016,31.016,null,null,0,0.53,0.0,73.0,29.44,31.2,29.55,17.0],["2026-06-05",30.278,30.278,null,null,0,-2.63,-2.9,50.6,29.66,31.24,29.99,41.0],["2026-06-11",30.263,30.263,null,null,0,1.64,-3.0,50.7,29.73,31.29,29.87,42.0],["2026-06-17",28.318,28.318,null,null,0,-1.24,-9.2,33.5,29.56,31.98,28.39,76.4],["2026-06-23",28.112,28.112,null,null,0,-1.42,-9.9,33.3,29.39,32.0,27.58,79.0],["2026-06-29",28.362,28.362,null,null,0,1.88,-9.1,40.0,29.2,31.49,26.98,72.7],["2026-07-03",28.508,28.508,null,null,0,-0.04,-8.6,42.4,29.1,30.25,27.27,70.3],["2026-07-09",28.746,28.746,null,null,0,0.78,-7.8,47.6,29.04,28.96,27.95,64.2],["2026-07-15",28.851,28.851,null,null,0,0.4,-7.5,50.0,29.0,29.03,27.97,61.2],["2026-07-21",28.581,28.581,null,null,0,0.88,-8.4,46.4,28.92,29.02,27.99,67.0],["2026-07-27",28.207,28.207,null,null,0,-0.03,-9.6,40.2,28.83,28.94,28.16,75.4],["2026-08-04",29.392,29.392,null,null,0,1.77,-5.8,63.5,28.82,29.16,28.03,44.4],["2026-08-10",29.431,29.431,null,null,0,-0.04,-5.6,63.0,28.9,29.58,27.89,44.0],["2026-08-17",29.384,29.384,null,null,0,-0.52,-5.8,58.8,28.99,29.9,27.85,46.5],["2026-08-21",29.097,29.097,null,null,0,0.34,-6.7,51.4,29.01,29.96,28.04,53.9],["2026-08-27",29.277,29.277,null,null,0,0.63,-6.1,55.8,29.02,29.81,28.53,47.9],["2026-09-02",29.058,29.058,null,null,0,0.45,-6.8,49.7,29.03,29.59,28.87,53.0],["2026-09-08",29.042,29.042,null,null,0,-0.61,-6.9,48.4,29.06,29.55,28.86,52.8],["2026-09-14",28.857,28.857,null,null,0,-0.45,-7.5,45.1,29.03,29.38,28.79,59.4],["2026-09-18",28.946,28.946,null,null,0,0.09,-7.2,49.0,29.0,29.4,28.64,54.9],["2026-09-24",29.135,29.135,null,null,0,-0.06,-6.6,52.1,29.04,29.47,28.62,49.8],["2026-09-30",28.935,28.935,null,null,0,-0.23,-7.2,46.8,29.04,29.48,28.61,58.5],["2026-10-05",29.381,29.381,null,null,0,0.62,-5.8,57.9,29.06,29.46,28.61,41.8],["2026-10-06",29.54,29.54,null,null,0,0.54,-5.3,61.2,29.08,29.54,28.58,37.2],["2026-10-07",29.462,29.462,null,null,0,-0.26,-5.5,58.8,29.09,29.59,28.58,40.3],["2026-10-08",29.337,29.337,null,null,0,-0.42,-5.9,55.0,29.1,29.61,28.62,45.1],["2026-10-09",29.509,29.509,null,null,0,0.58,-5.4,58.9,29.12,29.66,28.62,39.7],["2026-10-12",29.477,29.477,null,null,0,-0.11,-5.5,57.9,29.13,29.69,28.65,41.1],["2026-10-14",29.157,29.157,null,null,0,-1.09,-6.5,48.9,29.13,29.67,28.71,53.4],["2026-10-15",29.23,29.23,null,null,0,0.25,-6.3,50.8,29.14,29.62,28.83,50.7],["2026-10-19",29.023,29.023,null,null,0,-0.71,-6.9,45.7,29.13,29.61,28.84,59.5],["2026-10-20",29.106,29.106,null,null,0,0.29,-6.7,48.0,29.13,29.6,28.87,55.8],["2026-10-21",29.264,29.264,null,null,0,0.54,-6.2,52.0,29.14,29.59,28.87,49.5],["2026-10-22",28.912,28.912,null,null,0,-1.2,-7.3,43.8,29.13,29.59,28.83,64.8],["2026-10-26",28.948,28.948,null,null,0,0.12,-7.2,44.7,29.12,29.59,28.8,63.7],["2026-10-27",29.117,29.117,null,null,0,0.59,-6.6,49.2,29.12,29.59,28.8,55.8],["2026-10-28",29.207,29.207,null,null,0,0.31,-6.4,51.4,29.12,29.59,28.8,52.0],["2026-10-29",29.103,29.103,null,null,0,-0.36,-6.7,48.7,29.12,29.59,28.8,57.5],["2026-10-30",28.577,28.577,null,null,0,-1.81,-8.4,38.0,29.1,29.64,28.7,79.5],["2026-11-02",28.421,28.421,null,null,0,-0.55,-8.9,35.5,29.07,29.71,28.58,82.0],["2026-11-03",28.51,28.51,null,null,0,0.31,-8.6,38.0,29.05,29.75,28.5,79.8],["2026-11-04",28.968,28.968,null,null,0,1.6,-7.1,49.0,29.05,29.74,28.48,60.5],["2026-11-05",27.703,27.703,null,null,0,-4.37,-11.2,32.1,29.0,29.9,28.16,88.5],["2026-11-06",27.785,27.785,null,null,0,0.3,-10.9,33.7,28.95,29.93,27.95,87.1],["2026-11-09",28.414,28.414,null,null,0,2.26,-8.9,44.5,28.93,29.87,27.9,74.4],["2026-11-10",28.309,28.309,null,null,0,-0.37,-9.2,43.2,28.9,29.83,27.84,77.0],["2026-11-11",28.681,28.681,null,null,0,1.32,-8.0,48.8,28.89,29.74,27.85,64.8],["2026-11-12",28.593,28.593,null,null,0,-0.31,-8.3,47.6,28.88,29.65,27.86,67.4],["2026-11-13",28.471,28.471,null,null,0,-0.43,-8.7,45.9,28.87,29.6,27.83,70.9],["2026-11-16",27.924,27.924,null,null,0,-1.92,-10.5,39.3,28.83,29.57,27.74,83.2],["2026-11-17",27.629,27.629,null,null,0,-1.05,-11.4,36.2,28.78,29.58,27.58,86.3],["2026-11-18",27.551,27.551,null,null,0,-0.28,-11.7,35.5,28.73,29.57,27.44,87.0],["2026-11-19",27.005,27.005,null,null,0,-1.98,-13.4,30.5,28.67,29.58,27.2,92.1],["2026-11-20",26.041,26.041,null,null,0,-3.57,-16.5,24.1,28.56,29.79,26.7,96.9],["2026-11-23",27.223,27.223,null,null,0,4.54,-12.7,40.6,28.51,29.73,26.59,85.6],["2026-11-24",27.084,27.084,null,null,0,-0.51,-13.2,39.5,28.46,29.63,26.49,87.0],["2026-11-25",27.005,27.005,null,null,0,-0.29,-13.4,38.9,28.4,29.49,26.41,87.4],["2026-11-26",27.004,27.004,null,null,0,-0.0,-13.4,38.8,28.34,29.35,26.34,86.9],["2026-11-27",27.446,27.446,null,null,0,1.64,-12.0,44.6,28.31,29.26,26.32,78.0],["2026-11-30",27.563,27.563,null,null,0,0.42,-11.6,46.1,28.28,29.19,26.3,75.3],["2026-12-01",27.825,27.825,null,null,0,0.95,-10.8,49.3,28.26,29.11,26.31,69.7],["2026-12-02",27.822,27.822,null,null,0,-0.01,-10.8,49.3,28.24,28.93,26.37,69.4],["2026-12-03",27.828,27.828,null,null,0,0.02,-10.8,49.4,28.23,28.94,26.38,69.0],["2026-12-04",27.409,27.409,null,null,0,-1.51,-12.1,44.1,28.2,28.93,26.36,77.4],["2026-12-08",27.244,27.244,null,null,0,-0.6,-12.7,42.2,28.16,28.83,26.34,80.2],["2026-12-09",null,27.226,26.97,27.482,1,-0.07,-12.7,42.0,28.12,28.74,26.32,80.1],["2026-12-10",null,27.081,26.661,27.502,3,-0.53,-13.2,40.2,28.08,28.55,26.35,82.4]],"backtest":{"fund_code":"SCBS&P500","params":{"years":2.0,"nav_lag_days":1,"buy_score_threshold":60.0,"sell_score_threshold":24.0,"monthly_budget":10000.0,"pool_thb":260000.0,"front_end_fee_pct":0.0,"mode":"accumulate"},"start_date":"2024-11-07","end_date":"2026-12-08","trading_days":504,"strategies":[{"key":"pre_nav","name_th":"Pre-NAV Tactical (คาดการณ์ล่วงหน้า)","name_en":"Pre-NAV Tactical Dip-Buy","total_invested_thb":260000.0,"final_value_thb":269121.23,"profit_thb":9121.23,"return_on_invested_pct":3.51,"twr_pct":3.51,"cagr_pct":1.74,"max_drawdown_pct":-16.51,"sharpe_ratio":0.19,"avg_cost_thb":26.3206,"period_mean_nav_thb":28.1727,"cost_vs_mean_pct":-6.57,"num_trades":19,"equity_curve":[["2024-11-07",260000],["2024-12-03",260000],["2025-01-02",259475],["2025-01-28",261172],["2025-02-24",260339],["2025-03-20",256237],["2025-04-18",246702],["2025-05-19",270177],["2025-06-16",266639],["2025-07-11",273992],["2025-08-07",276436],["2025-09-04",281553],["2025-09-30",287393],["2025-10-28",294315],["2025-11-21",283505],["2025-12-19",279523],["2026-01-19",282791],["2026-02-12",277971],["2026-03-11",275892],["2026-04-07",269248],["2026-05-08",299744],["2026-06-05",299088],["2026-07-01",282000],["2026-07-27",278639],["2026-08-25",287446],["2026-09-18",285938],["2026-10-15",288741],["2026-11-12",282449],["2026-12-08",269121]]},{"key":"delayed_official","name_th":"รอ NAV ทางการ (ล่าช้า T+1)","name_en":"Delayed Official (T+1)","total_invested_thb":260000.0,"final_value_thb":268002.28,"profit_thb":8002.28,"return_on_invested_pct":3.08,"twr_pct":3.08,"cagr_pct":1.53,"max_drawdown_pct":-16.51,"sharpe_ratio":0.18,"avg_cost_thb":26.4305,"period_mean_nav_thb":28.1727,"cost_vs_mean_pct":-6.18,"num_trades":19,"equity_curve":[["2024-11-07",260000],["2024-12-03",260000],["2025-01-02",259460],["2025-01-28",261081],["2025-02-24",260108],["2025-03-20",256181],["2025-04-18",244107],["2025-05-19",268509],["2025-06-16",264841],["2025-07-11",272463],["2025-08-07",275006],["2025-09-04",280474],["2025-09-30",286716],["2025-10-28",294377],["2025-11-21",282597],["2025-12-19",278361],["2026-01-19",281615],["2026-02-12",276815],["2026-03-11",274745],["2026-04-07",268128],["2026-05-08",298497],["2026-06-05",297844],["2026-07-01",280828],["2026-07-27",277480],["2026-08-25",286251],["2026-09-18",284749],["2026-10-15",287541],["2026-11-12",281275],["2026-12-08",268002]]},{"key":"dca","name_th":"DCA รายเดือน (ต้นเดือน)","name_en":"Monthly DCA","total_invested_thb":260000.0,"final_value_thb":251112.77,"profit_thb":-8887.23,"return_on_invested_pct":-3.42,"twr_pct":-3.42,"cagr_pct":-1.72,"max_drawdown_pct":-14.67,"sharpe_ratio":-0.12,"avg_cost_thb":28.2082,"period_mean_nav_thb":28.1727,"cost_vs_mean_pct":0.13,"num_trades":26,"equity_curve":[["2024-11-07",260000],["2024-12-03",260128],["2025-01-02",258982],["2025-01-28",259830],["2025-02-24",259373],["2025-03-20",256973],["2025-04-18",253068],["2025-05-19",259924],["2025-06-16",258686],["2025-07-11",261348],["2025-08-07",262462],["2025-09-04",264757],["2025-09-30",267561],["2025-10-28",271130],["2025-11-21",265208],["2025-12-19",262692],["2026-01-19",264406],["2026-02-12",261554],["2026-03-11",260195],["2026-04-07",256155],["2026-05-08",276283],["2026-06-05",275539],["2026-07-01",263225],["2026-07-27",260684],["2026-08-25",267418],["2026-09-18",266232],["2026-10-15",268630],["2026-11-12",263272],["2026-12-08",251113]]},{"key":"buy_hold","name_th":"Buy & Hold (ซื้อก้อนเดียววันแรก)","name_en":"Lump-Sum Buy & Hold","total_invested_thb":260000.0,"final_value_thb":249971.42,"profit_thb":-10028.58,"return_on_invested_pct":-3.86,"twr_pct":-3.86,"cagr_pct":-1.95,"max_drawdown_pct":-20.56,"sharpe_ratio":-0.02,"avg_cost_thb":28.337,"period_mean_nav_thb":28.1727,"cost_vs_mean_pct":0.58,"num_trades":1,"equity_curve":[["2024-11-07",260000],["2024-12-03",263392],["2025-01-02",248400],["2025-01-28",255662],["2025-02-24",252034],["2025-03-20",238779],["2025-04-18",222184],["2025-05-19",248959],["2025-06-16",245090],["2025-07-11",253130],["2025-08-07",255803],["2025-09-04",261398],["2025-09-30",267784],["2025-10-28",275353],["2025-11-21",263693],["2025-12-19",259633],["2026-01-19",262668],["2026-02-12",258192],["2026-03-11",256260],["2026-04-07",250089],["2026-05-08",278415],["2026-06-05",277806],["2026-07-01",261934],["2026-07-27",258812],["2026-08-25",266992],["2026-09-18",265591],["2026-10-15",268195],["2026-11-12",262351],["2026-12-08",249971]]}],"pre_nav_vs_delayed_return_diff_pct":0.43,"pre_nav_vs_delayed_cost_savings_bps":41.8,"pre_nav_vs_dca_cost_savings_bps":717.2,"trade_log":[]}}}};
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n, d = 2) => (n == null || Number.isNaN(n) ? "-" : Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+    const fmtS = (n, d = 2, s = "%") => (n == null || Number.isNaN(n) ? "-" : `${n >= 0 ? "+" : ""}${fmt(n, d)}${s}`);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    const state = {
+      code: BUNDLE.funds[0].code,
+      tf: 999,
+      tab: "attr",
+      hoverIdx: -1,
+    };
+
+    function tok() {
+      const cs = getComputedStyle(document.documentElement);
+      const g = (k, fb) => cs.getPropertyValue(k).trim() || fb;
+      return {
+        card: g("--card", "#ffffff"),
+        border: g("--border", "#cbd5e1"),
+        cardBorder: g("--card-border", "#e2e8f0"),
+        fg: g("--fg", "#0f172a"),
+        muted: g("--muted", "#64748b"),
+        primary: g("--primary", "#1d4ed8"),
+        success: g("--success", "#047857"),
+        warning: g("--warning", "#d97706"),
+        error: g("--error", "#be123c"),
+        c1: g("--c1", "#1d4ed8"),
+        c2: g("--c2", "#d97706"),
+        c3: g("--c3", "#047857"),
+        c4: g("--c4", "#64748b"),
+      };
+    }
+
+    function zoneCol(sc) {
+      if (sc >= 75) return "var(--success)";
+      if (sc >= 58) return "var(--primary)";
+      if (sc >= 40) return "var(--muted)";
+      if (sc >= 24) return "var(--warning)";
+      return "var(--error)";
+    }
+
+    function zoneLbl(sc) {
+      if (sc >= 75) return "โซนน่าซื้อมาก (Strong Buy)";
+      if (sc >= 58) return "โซนทยอยสะสม (Accumulate)";
+      if (sc >= 40) return "โซนกลาง (Neutral / Wait)";
+      if (sc >= 24) return "โซนเริ่มแพง (Caution)";
+      return "โซนแบ่งขายทำกำไร (Take Profit)";
+    }
+
+    const curMeta = () => BUNDLE.funds.find((f) => f.code === state.code) || BUNDLE.funds[0];
+    const curData = () => BUNDLE.by_code[state.code];
+    const filtSeries = () => {
+      const ser = curData().series || [];
+      return state.tf >= ser.length ? ser : ser.slice(-state.tf);
+    };
+
+    function setupCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const w = Math.max(240, rect.width || canvas.parentElement.clientWidth || 320);
+      const h = Math.max(160, rect.height || canvas.parentElement.clientHeight || 240);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function syncThemeBtn() {
+      const isDark = document.documentElement.dataset.theme === "dark";
+      $("themeBtn").textContent = isDark ? "Light Mode" : "Dark Mode";
+    }
+
+    function renderFundTabs() {
+      const box = $("fundTabs");
+      box.innerHTML = BUNDLE.funds
+        .map((f) => `<button type="button" data-code="${esc(f.code)}" class="fund-tab ${f.code === state.code ? "active" : ""}">${esc(f.code)}</button>`)
+        .join("");
+      box.querySelectorAll(".fund-tab").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.code = b.dataset.code;
+          state.hoverIdx = -1;
+          resetSliders();
+          renderAll();
+        });
+      });
+    }
+
+    function renderKpis() {
+      const meta = curMeta();
+      const d = curData();
+      const a = d.attribution;
+      const z = d.zone;
+      const clk = meta.valuation_style === "luxembourg_cet" ? "Luxembourg ~16:00 CET" : "US Close 16:00 ET";
+      $("subTitle").textContent = `${meta.name_th} (${meta.amc}) · Master: ${meta.master_name} · Clock: ${clk} · Holdings ณ ${meta.holdings_as_of}`;
+
+      $("kOffDate").textContent = a.official_date;
+      $("kOffVal").textContent = `${fmt(a.official_nav, 4)} ฿`;
+      $("kOffSub").textContent = `AUM ฿${((d.aum_thb || 0) / 1e9).toFixed(2)}B · Official Score ${fmt(z.official_score, 1)}/100`;
+
+      $("kEstDate").textContent = `${a.layer2_date} (T+${a.unannounced_days})`;
+      $("kEstVal").textContent = `${fmt(a.layer2_nav, 4)} ฿`;
+      const col = a.total_unannounced_return_pct >= 0 ? "var(--success)" : "var(--error)";
+      $("kEstSub").innerHTML = `<span style="color:${col};font-weight:700">${fmtS(a.total_unannounced_return_pct, 2)} (${fmtS(a.total_unannounced_diff_thb, 4, " ฿")})</span> · 95% CI [${fmt(a.layer2_lower_ci, 2)}, ${fmt(a.layer2_upper_ci, 2)}]`;
+
+      const zc = zoneCol(z.score);
+      $("kZoneTag").textContent = z.label_en;
+      $("kZoneTag").style.color = zc;
+      $("kZoneTag").style.borderColor = zc;
+      $("kScore").textContent = fmt(z.score, 1);
+      $("kScore").style.color = zc;
+      $("kScoreFill").style.width = `${Math.max(4, Math.min(100, z.score))}%`;
+      $("kScoreFill").style.background = zc;
+      $("kScoreSub").textContent = `${z.label_th} · RSI ${fmt(z.rsi_14, 1)} · Z ${fmtS(z.zscore_60, 2, "σ")}`;
+
+      $("kDd").textContent = `DD ${fmt(z.drawdown_from_52w_high_pct, 2)}% (P${Math.round(z.percentile_1y)})`;
+      $("kLadder").innerHTML = [
+        ["Deep Value", z.deep_value_price, "var(--success)"],
+        ["Buy Zone", `${fmt(z.buy_zone_low, 2)} – ${fmt(z.buy_zone_high, 2)}`, "var(--primary)"],
+        ["Fair (EMA50)", z.fair_value_price, "var(--fg)"],
+        ["Take Profit", z.take_profit_price, "var(--error)"],
+      ]
+        .map(([lbl, val, c]) => `<div class="ladder-row"><span style="color:var(--muted)">${lbl}</span><span class="mono" style="color:${c};font-weight:700">${typeof val === "number" ? fmt(val, 4) : val}</span></div>`)
+        .join("");
+
+      $("reasonsGrid").innerHTML = (z.reasons_th || [])
+        .map((r) => `<div class="reason-item"><span style="color:var(--primary);font-weight:700">•</span><span>${esc(r)}</span></div>`)
+        .join("");
+
+      $("footInfo").textContent = `FIF Pre-NAV Nowcast Portable Dashboard · Snapshot: ${BUNDLE.generated_at_utc} · แหล่งข้อมูล: Finnomena API & Yahoo Finance (ใช้สำหรับวิเคราะห์ประกอบการตัดสินใจก่อน Cut-off 15:30 น.)`;
+    }
+
+    function renderAttr() {
+      const d = curData();
+      const a = d.attribution;
+      $("valNote").textContent = a.valuation_note_th || "";
+      $("wfBox").innerHTML = (a.waterfall_steps || [])
+        .map((s) => {
+          const tone = s.kind === "positive" ? "var(--success)" : s.kind === "negative" ? "var(--error)" : s.kind === "total" ? "var(--warning)" : "var(--primary)";
+          const deltaTxt = s.kind === "base" ? "-" : `${fmtS(s.delta_pct, 2)} (${fmtS(s.delta_thb, 4, " ฿")})`;
+          return `<div class="wf-row"><div style="min-width:0"><div style="font-weight:600;font-size:12px">${esc(s.label)}</div><div style="font-size:12px;color:var(--muted)">${esc(s.sublabel)}</div></div><div class="mono" style="text-align:right;flex-shrink:0"><div style="font-weight:700;font-size:12px">${fmt(s.value_nav, 4)} ฿</div><div style="font-size:12px;font-weight:600;color:${tone}">${deltaTxt}</div></div></div>`;
+        })
+        .join("");
+
+      $("hBody").innerHTML = (d.holdings_attribution || [])
+        .map((h) => {
+          const rc = h.usd_return_pct >= 0 ? "var(--success)" : "var(--error)";
+          return `<tr><td class="mono" style="font-weight:700">${esc(h.symbol)}${h.is_proxy ? ' <span style="color:var(--primary)">[Proxy]</span>' : ""}</td><td>${esc(h.name)}</td><td style="color:var(--muted)">${esc(h.region)} (${esc(h.currency)})</td><td class="right mono">${fmt(h.weight_pct, 1)}%</td><td class="right mono">${fmt(h.price_start, 2)}</td><td class="right mono">${fmt(h.price_latest, 2)}</td><td class="right mono" style="color:${rc};font-weight:600">${fmtS(h.usd_return_pct, 2)}</td><td class="right mono" style="color:${rc};font-weight:600">${fmtS(h.contribution_bps, 2, " bps")}</td></tr>`;
+        })
+        .join("");
+    }
+
+    function updateSim() {
+      const d = curData();
+      const a = d.attribution;
+      const z = d.zone;
+      const acc = d.accuracy;
+
+      const us = parseFloat($("sUs").value) || 0;
+      const as = parseFloat($("sAs").value) || 0;
+      const eu = parseFloat($("sEu").value) || 0;
+      const fx = parseFloat($("sFx").value) || 0;
+      $("sUsLbl").textContent = fmtS(us, 2);
+      $("sAsLbl").textContent = fmtS(as, 2);
+      $("sEuLbl").textContent = fmtS(eu, 2);
+      $("sFxLbl").textContent = fmtS(fx, 2);
+
+      let simNav = a.layer2_nav;
+      let simScore = z.score;
+      if (us !== 0 || as !== 0 || eu !== 0 || fx !== 0) {
+        const eqShock = (d.holdings_attribution || []).reduce((sum, h) => {
+          const r = h.region === "Asia" ? as : h.region === "EU" ? eu : us;
+          return sum + (h.weight_pct / 100) * r;
+        }, 0);
+        const netRetPct = eqShock * (acc.beta_master || 1.0) + fx * (acc.beta_fx || 0.2);
+        simNav = a.layer2_nav * (1 + netRetPct / 100);
+        const shockVsBasePct = (simNav / a.layer2_nav - 1) * 100;
+        simScore = Math.max(0, Math.min(100, z.score - shockVsBasePct * 4.2));
+      }
+      const chgOff = (simNav / a.official_nav - 1) * 100;
+      const nc = chgOff >= 0 ? "var(--success)" : "var(--error)";
+      $("sOutNav").innerHTML = `${fmt(simNav, 4)} ฿ <span style="font-size:12px;color:${nc}">(${fmtS(chgOff, 2)} vs Official)</span>`;
+      $("sOutScore").innerHTML = `<span style="color:${zoneCol(simScore)}">${fmt(simScore, 1)} / 100</span> <span style="font-size:12px;color:var(--muted);font-family:sans-serif">· ${zoneLbl(simScore)}</span>`;
+    }
+
+    function resetSliders() {
+      $("sUs").value = "0";
+      $("sAs").value = "0";
+      $("sEu").value = "0";
+      $("sFx").value = "0";
+    }
+
+    function renderBt() {
+      const bt = curData().backtest;
+      if (!bt || !bt.strategies) return;
+      const lag = bt.params?.nav_lag_days ?? 2;
+      $("btBanner").innerHTML = `<strong>ผล Backtest ย้อนหลัง (${esc(bt.start_date)} → ${esc(bt.end_date)}, ${bt.trading_days} วันทำการ, NAV Lag T+${lag}):</strong> Pre-NAV Tactical สร้างส่วนต่างผลตอบแทน <span class="mono" style="font-weight:700;color:var(--success)">${fmtS(bt.pre_nav_vs_delayed_return_diff_pct, 2)}</span> และประหยัดต้นทุน <span class="mono" style="font-weight:700;color:var(--primary)">${fmt(bt.pre_nav_vs_delayed_cost_savings_bps, 1)} bps</span> เทียบกับการรอ NAV ทางการ T+${lag} (เทียบ DCA: <span class="mono" style="font-weight:700;color:var(--success)">+${fmt(bt.pre_nav_vs_dca_cost_savings_bps, 1)} bps</span>)`;
+      $("btBody").innerHTML = bt.strategies
+        .map((s) => {
+          const rc = s.return_on_invested_pct >= 0 ? "var(--success)" : "var(--error)";
+          return `<tr><td style="font-weight:700">${esc(s.name_th)}</td><td class="right mono">${fmt(s.total_invested_thb, 0)}</td><td class="right mono" style="font-weight:700">${fmt(s.final_value_thb, 0)}</td><td class="right mono" style="font-weight:700;color:${rc}">${fmtS(s.return_on_invested_pct, 2)}</td><td class="right mono">${fmtS(s.cagr_pct, 2)}</td><td class="right mono">${fmt(s.avg_cost_thb, 4)}</td><td class="right mono" style="color:var(--error)">${fmt(s.max_drawdown_pct, 2)}%</td><td class="right mono">${fmt(s.sharpe_ratio, 2)}</td><td class="right mono">${s.num_trades}</td></tr>`;
+        })
+        .join("");
+    }
+
+    function renderAcc() {
+      const acc = curData().accuracy;
+      const cards = [
+        ["Layer 1 Out-of-Sample R²", fmt(acc.layer1_r2, 4), `MAE ${fmt(acc.layer1_mae_pct, 3)}% · ${acc.sample_days} วัน`],
+        ["Directional Accuracy", `${fmt(acc.layer1_directional_acc_pct, 1)}%`, `RMSE ${fmt(acc.layer1_rmse_pct, 3)}%`],
+        ["Implied FX Hedge", `${fmt(acc.implied_fx_hedge_pct, 1)}%`, `β Master ${fmt(acc.beta_master, 3)} · β FX ${fmt(acc.beta_fx, 3)}`],
+        ["Layer 2 Multi-Day Corr (5D)", fmt(acc.layer2_5d_corr, 4), `1D R² ${fmt(acc.layer2_1d_r2, 4)} · Alpha ${fmt(acc.alpha_daily_bps, 2)} bps`],
+      ];
+      $("accStats").innerHTML = cards
+        .map(([l, v, s]) => `<div class="stat-box"><div style="font-size:12px;color:var(--muted)">${l}</div><div class="mono" style="font-size:18px;font-weight:700;margin-top:4px">${v}</div><div style="font-size:12px;color:var(--muted);margin-top:2px">${s}</div></div>`)
+        .join("");
+      $("accBody").innerHTML = (acc.recent_validation_rows || [])
+        .map((r) => {
+          const ec = Math.abs(r.error_pct) < 0.25 ? "var(--success)" : "var(--warning)";
+          return `<tr><td class="mono">${esc(r.date)}</td><td class="right mono">${fmt(r.actual_nav, 4)}</td><td class="right mono">${fmt(r.pred_nav, 4)}</td><td class="right mono">${fmtS(r.actual_ret_pct, 3)}</td><td class="right mono">${fmtS(r.pred_ret_pct, 3)}</td><td class="right mono" style="font-weight:700;color:${ec}">${fmtS(r.error_pct, 3)}</td></tr>`;
+        })
+        .join("");
+    }
+
+    function drawMain() {
+      const T = tok();
+      const d = curData();
+      const z = d.zone;
+      const pts = filtSeries();
+      if (!pts.length) return;
+      const { ctx, w, h } = setupCanvas($("cMain"));
+      const pad = { l: 56, r: 38, t: 18, b: 28 };
+      const cw = w - pad.l - pad.r;
+      const ch = h - pad.t - pad.b;
+
+      const showEma = $("tEma50").checked;
+      const showBb = $("tBb").checked;
+      const showZone = $("tZone").checked;
+
+      const vals = [];
+      pts.forEach((p) => {
+        if (p[1] != null) vals.push(p[1]);
+        if (p[2] != null) vals.push(p[2]);
+        if (p[3] != null) vals.push(p[3]);
+        if (p[4] != null) vals.push(p[4]);
+        if (showBb && p[10] != null) vals.push(p[10], p[11]);
+        if (showEma && p[9] != null) vals.push(p[9]);
+      });
+      if (showZone) vals.push(z.buy_zone_low, z.take_profit_price);
+
+      let minV = Math.min(...vals);
+      let maxV = Math.max(...vals);
+      const sp = maxV - minV || 1;
+      minV -= sp * 0.04;
+      maxV += sp * 0.04;
+      const xOf = (i) => pad.l + (i / Math.max(1, pts.length - 1)) * cw;
+      const yOf = (v) => pad.t + ((maxV - v) / (maxV - minV)) * ch;
+
+      ctx.clearRect(0, 0, w, h);
+
+      if (showZone) {
+        const yBt = Math.max(pad.t, yOf(z.buy_zone_high));
+        const yBb = Math.min(pad.t + ch, yOf(z.buy_zone_low));
+        if (yBb > yBt) {
+          ctx.save(); ctx.globalAlpha = 0.1; ctx.fillStyle = T.success;
+          ctx.fillRect(pad.l, yBt, cw, yBb - yBt); ctx.restore();
+        }
+        const yTb = Math.min(pad.t + ch, yOf(z.take_profit_price));
+        if (yTb > pad.t) {
+          ctx.save(); ctx.globalAlpha = 0.08; ctx.fillStyle = T.error;
+          ctx.fillRect(pad.l, pad.t, cw, yTb - pad.t); ctx.restore();
+        }
+      }
+
+      ctx.strokeStyle = T.cardBorder;
+      ctx.lineWidth = 1;
+      ctx.fillStyle = T.muted;
+      ctx.font = "12px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      for (let g = 0; g <= 4; g++) {
+        const v = minV + ((maxV - minV) * g) / 4;
+        const y = yOf(v);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillText(v.toFixed(2), pad.l - 6, y + 4);
+      }
+
+      const xTicks = Math.min(5, pts.length);
+      for (let k = 0; k < xTicks; k++) {
+        const idx = Math.floor((k * (pts.length - 1)) / Math.max(1, xTicks - 1));
+        ctx.textAlign = k === 0 ? "left" : k === xTicks - 1 ? "right" : "center";
+        ctx.fillText(pts[idx][0].slice(2), xOf(idx), h - 8);
+      }
+
+      if (showBb) {
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(xOf(i), yOf(p[10])) : ctx.lineTo(xOf(i), yOf(p[10]))));
+        for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(xOf(i), yOf(pts[i][11]));
+        ctx.closePath();
+        ctx.save(); ctx.globalAlpha = 0.12; ctx.fillStyle = T.muted; ctx.fill(); ctx.restore();
+      }
+
+      if (showEma) {
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(xOf(i), yOf(p[9])) : ctx.lineTo(xOf(i), yOf(p[9]))));
+        ctx.strokeStyle = T.muted; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      let lastOff = -1;
+      ctx.beginPath();
+      let started = false;
+      pts.forEach((p, i) => {
+        if (p[1] != null) {
+          lastOff = i;
+          if (!started) { ctx.moveTo(xOf(i), yOf(p[1])); started = true; }
+          else ctx.lineTo(xOf(i), yOf(p[1]));
+        }
+      });
+      ctx.strokeStyle = T.primary; ctx.lineWidth = 2.4; ctx.stroke();
+
+      if (lastOff >= 0 && lastOff < pts.length - 1) {
+        ctx.beginPath();
+        for (let i = lastOff; i < pts.length; i++) {
+          const yUp = yOf(pts[i][4] ?? pts[i][2]);
+          i === lastOff ? ctx.moveTo(xOf(i), yUp) : ctx.lineTo(xOf(i), yUp);
+        }
+        for (let i = pts.length - 1; i >= lastOff; i--) ctx.lineTo(xOf(i), yOf(pts[i][3] ?? pts[i][2]));
+        ctx.closePath();
+        ctx.save(); ctx.globalAlpha = 0.22; ctx.fillStyle = T.warning; ctx.fill(); ctx.restore();
+
+        ctx.beginPath(); ctx.setLineDash([5, 4]);
+        for (let i = lastOff; i < pts.length; i++) i === lastOff ? ctx.moveTo(xOf(i), yOf(pts[i][2])) : ctx.lineTo(xOf(i), yOf(pts[i][2]));
+        ctx.strokeStyle = T.warning; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
+
+        pts.slice(lastOff).forEach((p, k) => {
+          const idx = lastOff + k;
+          ctx.beginPath();
+          ctx.arc(xOf(idx), yOf(p[2]), k === 0 ? 4 : 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = k === 0 ? T.primary : T.warning;
+          ctx.fill();
+          ctx.strokeStyle = T.card; ctx.lineWidth = 1.5; ctx.stroke();
+        });
+      }
+
+      if (state.hoverIdx >= 0 && state.hoverIdx < pts.length) {
+        const i = state.hoverIdx;
+        const p = pts[i];
+        const hx = xOf(i), hy = yOf(p[2]);
+        ctx.strokeStyle = T.muted; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ch); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+        ctx.fillStyle = p[1] != null ? T.primary : T.warning; ctx.fill();
+        ctx.strokeStyle = T.card; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+
+    function drawBt() {
+      if (state.tab !== "bt") return;
+      const bt = curData().backtest;
+      if (!bt || !bt.strategies || !bt.strategies.length) return;
+      const T = tok();
+      const { ctx, w, h } = setupCanvas($("cBt"));
+      const pad = { l: 68, r: 38, t: 22, b: 28 };
+      const cw = w - pad.l - pad.r;
+      const ch = h - pad.t - pad.b;
+      const cmap = { pre_nav: T.c1, delayed_official: T.c2, dca: T.c3, buy_hold: T.c4 };
+
+      const allV = [];
+      bt.strategies.forEach((s) => s.equity_curve.forEach((pt) => allV.push(pt[1])));
+      let minV = Math.min(...allV), maxV = Math.max(...allV);
+      const sp = maxV - minV || 1;
+      minV -= sp * 0.04; maxV += sp * 0.04;
+
+      const curve0 = bt.strategies[0].equity_curve;
+      const n = curve0.length;
+      const xOf = (i) => pad.l + (i / Math.max(1, n - 1)) * cw;
+      const yOf = (v) => pad.t + ((maxV - v) / (maxV - minV)) * ch;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = T.cardBorder; ctx.fillStyle = T.muted;
+      ctx.font = "12px ui-monospace, monospace"; ctx.textAlign = "right";
+      for (let g = 0; g <= 4; g++) {
+        const v = minV + ((maxV - minV) * g) / 4;
+        const y = yOf(v);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillText(Math.round(v).toLocaleString("en-US"), pad.l - 6, y + 4);
+      }
+      for (let k = 0; k < 5; k++) {
+        const idx = Math.floor((k * (n - 1)) / 4);
+        ctx.textAlign = k === 0 ? "left" : k === 4 ? "right" : "center";
+        ctx.fillText(curve0[idx][0].slice(2), xOf(idx), h - 8);
+      }
+      bt.strategies.forEach((s) => {
+        ctx.beginPath();
+        s.equity_curve.forEach((pt, i) => (i === 0 ? ctx.moveTo(xOf(i), yOf(pt[1])) : ctx.lineTo(xOf(i), yOf(pt[1]))));
+        ctx.strokeStyle = cmap[s.key] || T.fg;
+        ctx.lineWidth = s.key === "pre_nav" ? 2.5 : 1.8;
+        ctx.stroke();
+      });
+      let lx = pad.l + 8;
+      bt.strategies.forEach((s) => {
+        const lbl = s.key === "pre_nav" ? "Pre-NAV" : s.key === "delayed_official" ? "Delayed" : s.key === "dca" ? "DCA" : "B&H";
+        ctx.fillStyle = cmap[s.key] || T.fg; ctx.fillRect(lx, pad.t - 10, 12, 4);
+        ctx.fillStyle = T.fg; ctx.textAlign = "left"; ctx.font = "12px sans-serif";
+        ctx.fillText(lbl, lx + 16, pad.t - 4);
+        lx += ctx.measureText(lbl).width + 28;
+      });
+    }
+
+    function drawSc() {
+      if (state.tab !== "acc") return;
+      const pts = curData().accuracy?.scatter_points || [];
+      if (!pts.length) return;
+      const T = tok();
+      const { ctx, w, h } = setupCanvas($("cSc"));
+      const pad = { l: 48, r: 22, t: 18, b: 32 };
+      const cw = w - pad.l - pad.r;
+      const ch = h - pad.t - pad.b;
+      const absMax = Math.max(2.5, ...pts.map((p) => Math.max(Math.abs(p[0]), Math.abs(p[1]))));
+      const lim = Math.ceil(absMax * 1.1);
+      const xOf = (v) => pad.l + ((v + lim) / (2 * lim)) * cw;
+      const yOf = (v) => pad.t + ((lim - v) / (2 * lim)) * ch;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = T.border; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, yOf(0)); ctx.lineTo(w - pad.r, yOf(0));
+      ctx.moveTo(xOf(0), pad.t); ctx.lineTo(xOf(0), pad.t + ch);
+      ctx.stroke();
+
+      ctx.beginPath(); ctx.setLineDash([4, 4]); ctx.strokeStyle = T.warning;
+      ctx.moveTo(xOf(-lim), yOf(-lim)); ctx.lineTo(xOf(lim), yOf(lim)); ctx.stroke();
+      ctx.setLineDash([]);
+
+      pts.forEach((p) => {
+        ctx.beginPath(); ctx.arc(xOf(p[0]), yOf(p[1]), 4, 0, Math.PI * 2);
+        ctx.fillStyle = T.primary; ctx.fill();
+      });
+
+      ctx.fillStyle = T.muted; ctx.font = "12px ui-monospace, monospace"; ctx.textAlign = "right";
+      ctx.fillText(`${lim}%`, pad.l - 6, pad.t + 10);
+      ctx.fillText(`-${lim}%`, pad.l - 6, pad.t + ch);
+      ctx.textAlign = "center";
+      ctx.fillText("Actual Daily Return % vs Predicted %", pad.l + cw / 2, h - 8);
+    }
+
+    function drawAll() { drawMain(); drawBt(); drawSc(); }
+
+    function renderAll() {
+      syncThemeBtn();
+      renderFundTabs();
+      renderKpis();
+      renderAttr();
+      updateSim();
+      renderBt();
+      renderAcc();
+      requestAnimationFrame(drawAll);
+    }
+
+    const cMain = $("cMain"), tip = $("tipMain");
+    const layerNames = ["Official NAV", "Layer 1 (Master+FX)", "Layer 2 (Holdings)", "Layer 2+ (Futures)"];
+    cMain.addEventListener("mousemove", (e) => {
+      const pts = filtSeries();
+      if (!pts.length) return;
+      const rect = cMain.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const ratio = Math.max(0, Math.min(1, (x - 56) / Math.max(1, rect.width - 94)));
+      const idx = Math.round(ratio * (pts.length - 1));
+      state.hoverIdx = idx;
+      drawMain();
+      const p = pts[idx];
+      tip.classList.remove("hidden");
+      tip.innerHTML = `<div class="mono" style="font-weight:700;margin-bottom:3px">${esc(p[0])} (${layerNames[p[5]] || "Est"})</div><div>NAV: <strong class="mono">${fmt(p[2], 4)} ฿</strong> ${p[6] != null ? `(${fmtS(p[6], 2)})` : ""}</div>${p[1] == null && p[3] != null ? `<div style="color:var(--warning)">95% CI: ${fmt(p[3], 2)} – ${fmt(p[4], 2)}</div>` : ""}<div>DD: <span class="mono">${p[7] != null ? p[7].toFixed(1) + "%" : "-"}</span> · RSI: <span class="mono">${p[8] != null ? p[8].toFixed(1) : "-"}</span></div><div>Zone Score: <strong class="mono">${p[12] != null ? p[12].toFixed(1) : "-"}/100</strong></div>`;
+      const leftPos = x + 16 + 205 > rect.width ? x - 215 : x + 16;
+      tip.style.left = `${Math.max(8, leftPos)}px`;
+      tip.style.top = "12px";
+    });
+    cMain.addEventListener("mouseleave", () => {
+      state.hoverIdx = -1;
+      tip.classList.add("hidden");
+      drawMain();
+    });
+
+    $("tfBtns").querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.tf = parseInt(b.dataset.tf, 10);
+        state.hoverIdx = -1;
+        $("tfBtns").querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
+        drawMain();
+      });
+    });
+    ["tEma50", "tBb", "tZone"].forEach((id) => $(id).addEventListener("change", drawMain));
+
+    document.querySelectorAll(".panel-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.tab = btn.dataset.panel;
+        document.querySelectorAll(".panel-tab").forEach((x) => x.classList.toggle("active", x === btn));
+        document.querySelectorAll(".panel-body").forEach((p) => p.classList.toggle("hidden", p.id !== `panel-${state.tab}`));
+        requestAnimationFrame(drawAll);
+      });
+    });
+
+    ["sUs", "sAs", "sEu", "sFx"].forEach((id) => $(id).addEventListener("input", updateSim));
+    document.querySelectorAll(".sim-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("sUs").value = btn.dataset.us;
+        $("sAs").value = btn.dataset.as;
+        $("sEu").value = btn.dataset.eu;
+        $("sFx").value = btn.dataset.fx;
+        updateSim();
+      });
+    });
+
+    $("themeBtn").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("fif_theme", next); } catch (e) {}
+      syncThemeBtn();
+      drawAll();
+    });
+
+    window.addEventListener("resize", drawAll);
+    renderAll();
+  })();
+  </script>
+</body>
+</html>

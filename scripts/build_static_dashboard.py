@@ -1,0 +1,1199 @@
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+if str(PROJECT_DIR) not in sys.path:
+    sys.path.insert(0, str(PROJECT_DIR))
+
+from src.backtester import run_backtest
+from src.data_fetcher import load_fund_configs
+from src.nowcast_engine import analyze_fund
+
+
+def _r(v: float | None, d: int = 3) -> float | None:
+    return round(float(v), d) if v is not None else None
+
+
+def build_bundle(force_refresh: bool = False) -> dict:
+    configs = load_fund_configs()
+    generated_utc = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    bundle: dict = {"generated_at_utc": generated_utc, "funds": [], "by_code": {}}
+
+    for cfg in configs:
+        an = analyze_fund(cfg.code, range_str="3Y", force_refresh=force_refresh)
+        bt = run_backtest(
+            an,
+            years=2.0,
+            nav_lag_days=cfg.typical_nav_lag_days,
+            buy_score_threshold=60.0,
+            front_end_fee_pct=0.0,
+            mode="accumulate",
+        )
+        bundle["funds"].append(
+            {
+                "code": cfg.code,
+                "name_th": cfg.name_th,
+                "amc": cfg.amc,
+                "master_name": cfg.master_name,
+                "master_yahoo": cfg.master_yahoo,
+                "valuation_style": cfg.valuation_style,
+                "cutoff_time_bkk": cfg.cutoff_time_bkk,
+                "typical_nav_lag_days": cfg.typical_nav_lag_days,
+                "equity_exposure_pct": cfg.equity_exposure_pct,
+                "holdings_as_of": cfg.holdings_as_of,
+            }
+        )
+
+        # Retain 1Y (~260 pts): sparse for earlier window, full daily resolution for latest 45 days + bridge
+        raw_1y = an.series[-260:]
+        older = raw_1y[:-45:4] if len(raw_1y) > 45 else []
+        recent = raw_1y[-45:]
+        chosen = list(older) + list(recent)
+
+        layer_idx = {
+            "official": 0,
+            "master_bridge": 1,
+            "holdings_nowcast": 2,
+            "intraday_futures": 3,
+        }
+        series_compact = [
+            [
+                pt.date,
+                _r(pt.official_nav, 3),
+                _r(pt.estimated_nav, 3),
+                _r(pt.lower_ci, 3) if pt.official_nav is None else None,
+                _r(pt.upper_ci, 3) if pt.official_nav is None else None,
+                layer_idx.get(pt.source_layer, 0),
+                _r(pt.daily_return_pct, 2),
+                _r(pt.drawdown_pct, 1),
+                _r(pt.rsi_14, 1),
+                _r(pt.ema_50, 2),
+                _r(pt.bb_upper, 2),
+                _r(pt.bb_lower, 2),
+                _r(pt.buy_score, 1),
+            ]
+            for pt in chosen
+        ]
+
+        bt_dump = bt.model_dump()
+        for s in bt_dump["strategies"]:
+            ec = s["equity_curve"]
+            step = max(1, len(ec) // 28)
+            sampled = [[pt["date"], round(pt["value"])] for pt in ec[::step]]
+            if ec and sampled[-1][0] != ec[-1]["date"]:
+                sampled.append([ec[-1]["date"], round(ec[-1]["value"])])
+            s["equity_curve"] = sampled
+        bt_dump["trade_log"] = []
+
+        acc_dump = an.accuracy.model_dump()
+        sc = acc_dump["scatter_points"]
+        sc_step = max(1, len(sc) // 35)
+        acc_dump["scatter_points"] = [
+            [round(p["actual_ret_pct"], 2), round(p["pred_ret_pct"], 2)]
+            for p in sc[::sc_step]
+        ]
+        acc_dump["recent_validation_rows"] = acc_dump["recent_validation_rows"][:6]
+
+        bundle["by_code"][cfg.code] = {
+            "aum_thb": round(an.aum_thb) if an.aum_thb else None,
+            "attribution": an.attribution.model_dump(),
+            "holdings_attribution": [
+                {
+                    "symbol": h.symbol,
+                    "name": h.name,
+                    "region": h.region,
+                    "currency": h.currency,
+                    "weight_pct": h.weight_pct,
+                    "price_start": h.price_start,
+                    "price_latest": h.price_latest,
+                    "usd_return_pct": h.usd_return_pct,
+                    "contribution_bps": h.contribution_bps,
+                    "is_proxy": h.is_proxy,
+                }
+                for h in an.holdings_attribution
+            ],
+            "accuracy": acc_dump,
+            "zone": an.zone.model_dump(),
+            "series": series_compact,
+            "backtest": bt_dump,
+        }
+
+    return bundle
+
+
+HTML_TEMPLATE = """<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FIF Pre-NAV Nowcast Dashboard — Portable Standalone Edition</title>
+  <link rel="icon" href="data:," />
+  <script>
+    (() => {
+      try {
+        const pref = localStorage.getItem("fif_theme");
+        const dark = pref ? pref === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --content: #f8fafc;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --card-border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-fg: #ffffff;
+      --success: #047857;
+      --warning: #d97706;
+      --error: #be123c;
+      --c1: #1d4ed8;
+      --c2: #d97706;
+      --c3: #047857;
+      --c4: #64748b;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --content: #1e293b;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --card-border: #1e293b;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --error: #f43f5e;
+      --c1: #60a5fa;
+      --c2: #fbbf24;
+      --c3: #34d399;
+      --c4: #94a3b8;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      min-width: 0;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title-area { min-width: 0; flex: 1 1 300px; }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    h3 { margin: 0 0 8px 0; font-size: 14px; font-weight: 700; }
+    .subtitle { margin: 4px 0 0 0; font-size: 12px; color: var(--muted); word-break: break-word; }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fund-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      background: var(--content);
+      color: var(--fg);
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    button.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .pill {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 8px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.2s; }
+    .ladder { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .ladder-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .chart-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .chart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; }
+    .btn-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .btn-group button { border: none; border-radius: 0; border-right: 1px solid var(--border); padding: 5px 10px; }
+    .btn-group button:last-child { border-right: none; }
+    label.chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-size: 12px; }
+    input[type="checkbox"], input[type="range"] { accent-color: var(--primary); }
+    .canvas-box { position: relative; width: 100%; height: 320px; margin-top: 12px; }
+    .canvas-box-sm { position: relative; width: 100%; height: 260px; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--card);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.16);
+      z-index: 10;
+      min-width: 195px;
+    }
+    .hidden { display: none !important; }
+    .reasons-grid {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--card-border);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .reason-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .tab-strip {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--card-border);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .panel-tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 10px 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .panel-tab.active {
+      background: transparent;
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .panel-body { padding-top: 16px; display: flex; flex-direction: column; gap: 18px; }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .wf-list { display: flex; flex-direction: column; gap: 8px; }
+    .wf-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+    }
+    .sim-card {
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sim-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .sim-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sim-slider-lbl { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+    input[type="range"] { width: 100%; }
+    .sim-out {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .tbl-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--card-border); }
+    th { background: var(--content); color: var(--muted); font-weight: 600; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    .right { text-align: right; }
+    .banner {
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      font-size: 13px;
+    }
+    .acc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .stat-box { background: var(--content); border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; }
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 6px 0 12px 0;
+    }
+    @media (max-width: 960px) {
+      .kpi-grid, .acc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col, .reasons-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      .kpi-grid, .acc-grid { grid-template-columns: 1fr; }
+      .canvas-box { height: 260px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="card header">
+      <div class="title-area">
+        <h1>FIF Pre-NAV Nowcast Dashboard</h1>
+        <p id="subTitle" class="subtitle">กำลังโหลดข้อมูล...</p>
+      </div>
+      <div class="header-actions">
+        <div id="fundTabs" class="fund-tabs"></div>
+        <button id="themeBtn" type="button">Theme</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <article class="card">
+        <div class="kpi-head">
+          <span>Official NAV (ทางการ)</span>
+          <span id="kOffDate" class="pill mono">-</span>
+        </div>
+        <div id="kOffVal" class="kpi-val mono">-</div>
+        <div id="kOffSub" class="kpi-sub">-</div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-head">
+          <span>Live Pre-NAV (คาดการณ์)</span>
+          <span id="kEstDate" class="pill mono" style="color:var(--warning)">-</span>
+        </div>
+        <div id="kEstVal" class="kpi-val mono">-</div>
+        <div id="kEstSub" class="kpi-sub mono">-</div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-head">
+          <span>Buy/Sell Zone Score</span>
+          <span id="kZoneTag" class="pill">-</span>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:6px;margin-top:8px">
+          <span id="kScore" class="kpi-val mono" style="margin-top:0">-</span>
+          <span style="font-size:12px;color:var(--muted)">/ 100</span>
+        </div>
+        <div class="bar-track"><div id="kScoreFill" class="bar-fill" style="width:50%;background:var(--primary)"></div></div>
+        <div id="kScoreSub" class="kpi-sub">-</div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-head">
+          <span>ระดับราคาเป้าหมาย (THB)</span>
+          <span id="kDd" class="mono" style="color:var(--primary)">-</span>
+        </div>
+        <div id="kLadder" class="ladder"></div>
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="chart-head">
+        <h2>กราฟ NAV ทางการ + Pre-NAV Bridge &amp; โซนซื้อขาย (ก่อน Cut-off 15:30 น.)</h2>
+        <div class="chart-controls">
+          <div id="tfBtns" class="btn-group">
+            <button type="button" data-tf="65">3M</button>
+            <button type="button" data-tf="130">6M</button>
+            <button type="button" data-tf="999" class="active">1Y</button>
+          </div>
+          <label class="chk"><input id="tEma50" type="checkbox" checked /> EMA50</label>
+          <label class="chk"><input id="tBb" type="checkbox" checked /> Bollinger</label>
+          <label class="chk"><input id="tZone" type="checkbox" checked /> โซนซื้อ/ขาย</label>
+        </div>
+      </div>
+
+      <div class="canvas-box">
+        <canvas id="cMain"></canvas>
+        <div id="tipMain" class="tooltip hidden"></div>
+      </div>
+
+      <div id="reasonsGrid" class="reasons-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="tab-strip">
+        <button type="button" data-panel="attr" class="panel-tab active">1. 3-Layer &amp; Holdings (What-If)</button>
+        <button type="button" data-panel="bt" class="panel-tab">2. Backtest (Pre-NAV vs T+lag)</button>
+        <button type="button" data-panel="acc" class="panel-tab">3. ความแม่นยำ &amp; FX Hedge</button>
+      </div>
+
+      <div id="panel-attr" class="panel-body">
+        <div class="two-col">
+          <div>
+            <h3>3-Layer Attribution Waterfall</h3>
+            <p id="valNote" class="subtitle" style="margin-bottom:10px"></p>
+            <div id="wfBox" class="wf-list"></div>
+          </div>
+
+          <div class="sim-card">
+            <div class="sim-head">
+              <h3 style="margin:0">What-If Simulator (จำลองตลาด &amp; ค่าเงิน)</h3>
+              <div class="sim-presets">
+                <button type="button" class="sim-btn" data-us="-3" data-as="-2.5" data-eu="-2" data-fx="0">Tech -3%</button>
+                <button type="button" class="sim-btn" data-us="0" data-as="0" data-eu="0" data-fx="-2">บาทแข็ง -2%</button>
+                <button type="button" class="sim-btn" data-us="3" data-as="2.5" data-eu="2" data-fx="0">Rally +3%</button>
+                <button type="button" class="sim-btn" data-us="0" data-as="0" data-eu="0" data-fx="0">รีเซ็ต</button>
+              </div>
+            </div>
+            <div>
+              <div class="sim-slider-lbl"><span>US Tech &amp; Proxies</span><span id="sUsLbl" class="mono">0.00%</span></div>
+              <input id="sUs" type="range" min="-10" max="10" step="0.25" value="0" />
+            </div>
+            <div>
+              <div class="sim-slider-lbl"><span>Asia (TSMC / Samsung / China Tech)</span><span id="sAsLbl" class="mono">0.00%</span></div>
+              <input id="sAs" type="range" min="-10" max="10" step="0.25" value="0" />
+            </div>
+            <div>
+              <div class="sim-slider-lbl"><span>Europe (ASML)</span><span id="sEuLbl" class="mono">0.00%</span></div>
+              <input id="sEu" type="range" min="-10" max="10" step="0.25" value="0" />
+            </div>
+            <div>
+              <div class="sim-slider-lbl"><span>USD/THB เปลี่ยนแปลง (%)</span><span id="sFxLbl" class="mono">0.00%</span></div>
+              <input id="sFx" type="range" min="-5" max="5" step="0.1" value="0" />
+            </div>
+            <div class="sim-out">
+              <div>
+                <div style="font-size:12px;color:var(--muted)">Simulated Pre-NAV</div>
+                <div id="sOutNav" class="mono" style="font-size:17px;font-weight:700">-</div>
+              </div>
+              <div style="text-align:right">
+                <div style="font-size:12px;color:var(--muted)">Simulated Zone Score</div>
+                <div id="sOutScore" class="mono" style="font-size:15px;font-weight:700">-</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3>Top Holdings &amp; Proxy Basket Attribution</h3>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticker</th>
+                  <th>สินทรัพย์</th>
+                  <th>ภูมิภาค</th>
+                  <th class="right">น้ำหนัก</th>
+                  <th class="right">ราคาฐาน</th>
+                  <th class="right">ราคาล่าสุด</th>
+                  <th class="right">USD (%)</th>
+                  <th class="right">ผลกระทบ (bps)</th>
+                </tr>
+              </thead>
+              <tbody id="hBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-bt" class="panel-body hidden">
+        <div id="btBanner" class="banner"></div>
+        <div class="canvas-box-sm" style="background:var(--content);border:1px solid var(--card-border);border-radius:8px;padding:8px">
+          <canvas id="cBt"></canvas>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>กลยุทธ์</th>
+                <th class="right">เงินลงทุน (฿)</th>
+                <th class="right">มูลค่าปลายงวด (฿)</th>
+                <th class="right">ROI (%)</th>
+                <th class="right">CAGR (%)</th>
+                <th class="right">ต้นทุนเฉลี่ย</th>
+                <th class="right">Max DD</th>
+                <th class="right">Sharpe</th>
+                <th class="right">ไม้ซื้อ</th>
+              </tr>
+            </thead>
+            <tbody id="btBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="panel-acc" class="panel-body hidden">
+        <div id="accStats" class="acc-grid"></div>
+        <div class="two-col">
+          <div>
+            <h3>Out-of-Sample Scatter: Predicted vs Actual Daily Return (%)</h3>
+            <div class="canvas-box-sm" style="background:var(--content);border:1px solid var(--card-border);border-radius:8px;padding:8px">
+              <canvas id="cSc"></canvas>
+            </div>
+          </div>
+          <div>
+            <h3>การทดสอบย้อนหลังล่าสุด (Walk-Forward Audit)</h3>
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>วันที่</th>
+                    <th class="right">Official NAV</th>
+                    <th class="right">Pred NAV</th>
+                    <th class="right">Actual %</th>
+                    <th class="right">Pred %</th>
+                    <th class="right">Error %</th>
+                  </tr>
+                </thead>
+                <tbody id="accBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer id="footInfo" class="footer"></footer>
+  </div>
+
+  <script>
+  const BUNDLE = __BUNDLE_JSON__;
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n, d = 2) => (n == null || Number.isNaN(n) ? "-" : Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+    const fmtS = (n, d = 2, s = "%") => (n == null || Number.isNaN(n) ? "-" : `${n >= 0 ? "+" : ""}${fmt(n, d)}${s}`);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    const state = {
+      code: BUNDLE.funds[0].code,
+      tf: 999,
+      tab: "attr",
+      hoverIdx: -1,
+    };
+
+    function tok() {
+      const cs = getComputedStyle(document.documentElement);
+      const g = (k, fb) => cs.getPropertyValue(k).trim() || fb;
+      return {
+        card: g("--card", "#ffffff"),
+        border: g("--border", "#cbd5e1"),
+        cardBorder: g("--card-border", "#e2e8f0"),
+        fg: g("--fg", "#0f172a"),
+        muted: g("--muted", "#64748b"),
+        primary: g("--primary", "#1d4ed8"),
+        success: g("--success", "#047857"),
+        warning: g("--warning", "#d97706"),
+        error: g("--error", "#be123c"),
+        c1: g("--c1", "#1d4ed8"),
+        c2: g("--c2", "#d97706"),
+        c3: g("--c3", "#047857"),
+        c4: g("--c4", "#64748b"),
+      };
+    }
+
+    function zoneCol(sc) {
+      if (sc >= 75) return "var(--success)";
+      if (sc >= 58) return "var(--primary)";
+      if (sc >= 40) return "var(--muted)";
+      if (sc >= 24) return "var(--warning)";
+      return "var(--error)";
+    }
+
+    function zoneLbl(sc) {
+      if (sc >= 75) return "โซนน่าซื้อมาก (Strong Buy)";
+      if (sc >= 58) return "โซนทยอยสะสม (Accumulate)";
+      if (sc >= 40) return "โซนกลาง (Neutral / Wait)";
+      if (sc >= 24) return "โซนเริ่มแพง (Caution)";
+      return "โซนแบ่งขายทำกำไร (Take Profit)";
+    }
+
+    const curMeta = () => BUNDLE.funds.find((f) => f.code === state.code) || BUNDLE.funds[0];
+    const curData = () => BUNDLE.by_code[state.code];
+    const filtSeries = () => {
+      const ser = curData().series || [];
+      return state.tf >= ser.length ? ser : ser.slice(-state.tf);
+    };
+
+    function setupCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const w = Math.max(240, rect.width || canvas.parentElement.clientWidth || 320);
+      const h = Math.max(160, rect.height || canvas.parentElement.clientHeight || 240);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function syncThemeBtn() {
+      const isDark = document.documentElement.dataset.theme === "dark";
+      $("themeBtn").textContent = isDark ? "Light Mode" : "Dark Mode";
+    }
+
+    function renderFundTabs() {
+      const box = $("fundTabs");
+      box.innerHTML = BUNDLE.funds
+        .map((f) => `<button type="button" data-code="${esc(f.code)}" class="fund-tab ${f.code === state.code ? "active" : ""}">${esc(f.code)}</button>`)
+        .join("");
+      box.querySelectorAll(".fund-tab").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.code = b.dataset.code;
+          state.hoverIdx = -1;
+          resetSliders();
+          renderAll();
+        });
+      });
+    }
+
+    function renderKpis() {
+      const meta = curMeta();
+      const d = curData();
+      const a = d.attribution;
+      const z = d.zone;
+      const clk = meta.valuation_style === "luxembourg_cet" ? "Luxembourg ~16:00 CET" : "US Close 16:00 ET";
+      $("subTitle").textContent = `${meta.name_th} (${meta.amc}) · Master: ${meta.master_name} · Clock: ${clk} · Holdings ณ ${meta.holdings_as_of}`;
+
+      $("kOffDate").textContent = a.official_date;
+      $("kOffVal").textContent = `${fmt(a.official_nav, 4)} ฿`;
+      $("kOffSub").textContent = `AUM ฿${((d.aum_thb || 0) / 1e9).toFixed(2)}B · Official Score ${fmt(z.official_score, 1)}/100`;
+
+      $("kEstDate").textContent = `${a.layer2_date} (T+${a.unannounced_days})`;
+      $("kEstVal").textContent = `${fmt(a.layer2_nav, 4)} ฿`;
+      const col = a.total_unannounced_return_pct >= 0 ? "var(--success)" : "var(--error)";
+      $("kEstSub").innerHTML = `<span style="color:${col};font-weight:700">${fmtS(a.total_unannounced_return_pct, 2)} (${fmtS(a.total_unannounced_diff_thb, 4, " ฿")})</span> · 95% CI [${fmt(a.layer2_lower_ci, 2)}, ${fmt(a.layer2_upper_ci, 2)}]`;
+
+      const zc = zoneCol(z.score);
+      $("kZoneTag").textContent = z.label_en;
+      $("kZoneTag").style.color = zc;
+      $("kZoneTag").style.borderColor = zc;
+      $("kScore").textContent = fmt(z.score, 1);
+      $("kScore").style.color = zc;
+      $("kScoreFill").style.width = `${Math.max(4, Math.min(100, z.score))}%`;
+      $("kScoreFill").style.background = zc;
+      $("kScoreSub").textContent = `${z.label_th} · RSI ${fmt(z.rsi_14, 1)} · Z ${fmtS(z.zscore_60, 2, "σ")}`;
+
+      $("kDd").textContent = `DD ${fmt(z.drawdown_from_52w_high_pct, 2)}% (P${Math.round(z.percentile_1y)})`;
+      $("kLadder").innerHTML = [
+        ["Deep Value", z.deep_value_price, "var(--success)"],
+        ["Buy Zone", `${fmt(z.buy_zone_low, 2)} – ${fmt(z.buy_zone_high, 2)}`, "var(--primary)"],
+        ["Fair (EMA50)", z.fair_value_price, "var(--fg)"],
+        ["Take Profit", z.take_profit_price, "var(--error)"],
+      ]
+        .map(([lbl, val, c]) => `<div class="ladder-row"><span style="color:var(--muted)">${lbl}</span><span class="mono" style="color:${c};font-weight:700">${typeof val === "number" ? fmt(val, 4) : val}</span></div>`)
+        .join("");
+
+      $("reasonsGrid").innerHTML = (z.reasons_th || [])
+        .map((r) => `<div class="reason-item"><span style="color:var(--primary);font-weight:700">•</span><span>${esc(r)}</span></div>`)
+        .join("");
+
+      $("footInfo").textContent = `FIF Pre-NAV Nowcast Portable Dashboard · Snapshot: ${BUNDLE.generated_at_utc} · แหล่งข้อมูล: Finnomena API & Yahoo Finance (ใช้สำหรับวิเคราะห์ประกอบการตัดสินใจก่อน Cut-off 15:30 น.)`;
+    }
+
+    function renderAttr() {
+      const d = curData();
+      const a = d.attribution;
+      $("valNote").textContent = a.valuation_note_th || "";
+      $("wfBox").innerHTML = (a.waterfall_steps || [])
+        .map((s) => {
+          const tone = s.kind === "positive" ? "var(--success)" : s.kind === "negative" ? "var(--error)" : s.kind === "total" ? "var(--warning)" : "var(--primary)";
+          const deltaTxt = s.kind === "base" ? "-" : `${fmtS(s.delta_pct, 2)} (${fmtS(s.delta_thb, 4, " ฿")})`;
+          return `<div class="wf-row"><div style="min-width:0"><div style="font-weight:600;font-size:12px">${esc(s.label)}</div><div style="font-size:12px;color:var(--muted)">${esc(s.sublabel)}</div></div><div class="mono" style="text-align:right;flex-shrink:0"><div style="font-weight:700;font-size:12px">${fmt(s.value_nav, 4)} ฿</div><div style="font-size:12px;font-weight:600;color:${tone}">${deltaTxt}</div></div></div>`;
+        })
+        .join("");
+
+      $("hBody").innerHTML = (d.holdings_attribution || [])
+        .map((h) => {
+          const rc = h.usd_return_pct >= 0 ? "var(--success)" : "var(--error)";
+          return `<tr><td class="mono" style="font-weight:700">${esc(h.symbol)}${h.is_proxy ? ' <span style="color:var(--primary)">[Proxy]</span>' : ""}</td><td>${esc(h.name)}</td><td style="color:var(--muted)">${esc(h.region)} (${esc(h.currency)})</td><td class="right mono">${fmt(h.weight_pct, 1)}%</td><td class="right mono">${fmt(h.price_start, 2)}</td><td class="right mono">${fmt(h.price_latest, 2)}</td><td class="right mono" style="color:${rc};font-weight:600">${fmtS(h.usd_return_pct, 2)}</td><td class="right mono" style="color:${rc};font-weight:600">${fmtS(h.contribution_bps, 2, " bps")}</td></tr>`;
+        })
+        .join("");
+    }
+
+    function updateSim() {
+      const d = curData();
+      const a = d.attribution;
+      const z = d.zone;
+      const acc = d.accuracy;
+
+      const us = parseFloat($("sUs").value) || 0;
+      const as = parseFloat($("sAs").value) || 0;
+      const eu = parseFloat($("sEu").value) || 0;
+      const fx = parseFloat($("sFx").value) || 0;
+      $("sUsLbl").textContent = fmtS(us, 2);
+      $("sAsLbl").textContent = fmtS(as, 2);
+      $("sEuLbl").textContent = fmtS(eu, 2);
+      $("sFxLbl").textContent = fmtS(fx, 2);
+
+      let simNav = a.layer2_nav;
+      let simScore = z.score;
+      if (us !== 0 || as !== 0 || eu !== 0 || fx !== 0) {
+        const eqShock = (d.holdings_attribution || []).reduce((sum, h) => {
+          const r = h.region === "Asia" ? as : h.region === "EU" ? eu : us;
+          return sum + (h.weight_pct / 100) * r;
+        }, 0);
+        const netRetPct = eqShock * (acc.beta_master || 1.0) + fx * (acc.beta_fx || 0.2);
+        simNav = a.layer2_nav * (1 + netRetPct / 100);
+        const shockVsBasePct = (simNav / a.layer2_nav - 1) * 100;
+        simScore = Math.max(0, Math.min(100, z.score - shockVsBasePct * 4.2));
+      }
+      const chgOff = (simNav / a.official_nav - 1) * 100;
+      const nc = chgOff >= 0 ? "var(--success)" : "var(--error)";
+      $("sOutNav").innerHTML = `${fmt(simNav, 4)} ฿ <span style="font-size:12px;color:${nc}">(${fmtS(chgOff, 2)} vs Official)</span>`;
+      $("sOutScore").innerHTML = `<span style="color:${zoneCol(simScore)}">${fmt(simScore, 1)} / 100</span> <span style="font-size:12px;color:var(--muted);font-family:sans-serif">· ${zoneLbl(simScore)}</span>`;
+    }
+
+    function resetSliders() {
+      $("sUs").value = "0";
+      $("sAs").value = "0";
+      $("sEu").value = "0";
+      $("sFx").value = "0";
+    }
+
+    function renderBt() {
+      const bt = curData().backtest;
+      if (!bt || !bt.strategies) return;
+      const lag = bt.params?.nav_lag_days ?? 2;
+      $("btBanner").innerHTML = `<strong>ผล Backtest ย้อนหลัง (${esc(bt.start_date)} → ${esc(bt.end_date)}, ${bt.trading_days} วันทำการ, NAV Lag T+${lag}):</strong> Pre-NAV Tactical สร้างส่วนต่างผลตอบแทน <span class="mono" style="font-weight:700;color:var(--success)">${fmtS(bt.pre_nav_vs_delayed_return_diff_pct, 2)}</span> และประหยัดต้นทุน <span class="mono" style="font-weight:700;color:var(--primary)">${fmt(bt.pre_nav_vs_delayed_cost_savings_bps, 1)} bps</span> เทียบกับการรอ NAV ทางการ T+${lag} (เทียบ DCA: <span class="mono" style="font-weight:700;color:var(--success)">+${fmt(bt.pre_nav_vs_dca_cost_savings_bps, 1)} bps</span>)`;
+      $("btBody").innerHTML = bt.strategies
+        .map((s) => {
+          const rc = s.return_on_invested_pct >= 0 ? "var(--success)" : "var(--error)";
+          return `<tr><td style="font-weight:700">${esc(s.name_th)}</td><td class="right mono">${fmt(s.total_invested_thb, 0)}</td><td class="right mono" style="font-weight:700">${fmt(s.final_value_thb, 0)}</td><td class="right mono" style="font-weight:700;color:${rc}">${fmtS(s.return_on_invested_pct, 2)}</td><td class="right mono">${fmtS(s.cagr_pct, 2)}</td><td class="right mono">${fmt(s.avg_cost_thb, 4)}</td><td class="right mono" style="color:var(--error)">${fmt(s.max_drawdown_pct, 2)}%</td><td class="right mono">${fmt(s.sharpe_ratio, 2)}</td><td class="right mono">${s.num_trades}</td></tr>`;
+        })
+        .join("");
+    }
+
+    function renderAcc() {
+      const acc = curData().accuracy;
+      const cards = [
+        ["Layer 1 Out-of-Sample R²", fmt(acc.layer1_r2, 4), `MAE ${fmt(acc.layer1_mae_pct, 3)}% · ${acc.sample_days} วัน`],
+        ["Directional Accuracy", `${fmt(acc.layer1_directional_acc_pct, 1)}%`, `RMSE ${fmt(acc.layer1_rmse_pct, 3)}%`],
+        ["Implied FX Hedge", `${fmt(acc.implied_fx_hedge_pct, 1)}%`, `β Master ${fmt(acc.beta_master, 3)} · β FX ${fmt(acc.beta_fx, 3)}`],
+        ["Layer 2 Multi-Day Corr (5D)", fmt(acc.layer2_5d_corr, 4), `1D R² ${fmt(acc.layer2_1d_r2, 4)} · Alpha ${fmt(acc.alpha_daily_bps, 2)} bps`],
+      ];
+      $("accStats").innerHTML = cards
+        .map(([l, v, s]) => `<div class="stat-box"><div style="font-size:12px;color:var(--muted)">${l}</div><div class="mono" style="font-size:18px;font-weight:700;margin-top:4px">${v}</div><div style="font-size:12px;color:var(--muted);margin-top:2px">${s}</div></div>`)
+        .join("");
+      $("accBody").innerHTML = (acc.recent_validation_rows || [])
+        .map((r) => {
+          const ec = Math.abs(r.error_pct) < 0.25 ? "var(--success)" : "var(--warning)";
+          return `<tr><td class="mono">${esc(r.date)}</td><td class="right mono">${fmt(r.actual_nav, 4)}</td><td class="right mono">${fmt(r.pred_nav, 4)}</td><td class="right mono">${fmtS(r.actual_ret_pct, 3)}</td><td class="right mono">${fmtS(r.pred_ret_pct, 3)}</td><td class="right mono" style="font-weight:700;color:${ec}">${fmtS(r.error_pct, 3)}</td></tr>`;
+        })
+        .join("");
+    }
+
+    function drawMain() {
+      const T = tok();
+      const d = curData();
+      const z = d.zone;
+      const pts = filtSeries();
+      if (!pts.length) return;
+      const { ctx, w, h } = setupCanvas($("cMain"));
+      const pad = { l: 56, r: 38, t: 18, b: 28 };
+      const cw = w - pad.l - pad.r;
+      const ch = h - pad.t - pad.b;
+
+      const showEma = $("tEma50").checked;
+      const showBb = $("tBb").checked;
+      const showZone = $("tZone").checked;
+
+      const vals = [];
+      pts.forEach((p) => {
+        if (p[1] != null) vals.push(p[1]);
+        if (p[2] != null) vals.push(p[2]);
+        if (p[3] != null) vals.push(p[3]);
+        if (p[4] != null) vals.push(p[4]);
+        if (showBb && p[10] != null) vals.push(p[10], p[11]);
+        if (showEma && p[9] != null) vals.push(p[9]);
+      });
+      if (showZone) vals.push(z.buy_zone_low, z.take_profit_price);
+
+      let minV = Math.min(...vals);
+      let maxV = Math.max(...vals);
+      const sp = maxV - minV || 1;
+      minV -= sp * 0.04;
+      maxV += sp * 0.04;
+      const xOf = (i) => pad.l + (i / Math.max(1, pts.length - 1)) * cw;
+      const yOf = (v) => pad.t + ((maxV - v) / (maxV - minV)) * ch;
+
+      ctx.clearRect(0, 0, w, h);
+
+      if (showZone) {
+        const yBt = Math.max(pad.t, yOf(z.buy_zone_high));
+        const yBb = Math.min(pad.t + ch, yOf(z.buy_zone_low));
+        if (yBb > yBt) {
+          ctx.save(); ctx.globalAlpha = 0.1; ctx.fillStyle = T.success;
+          ctx.fillRect(pad.l, yBt, cw, yBb - yBt); ctx.restore();
+        }
+        const yTb = Math.min(pad.t + ch, yOf(z.take_profit_price));
+        if (yTb > pad.t) {
+          ctx.save(); ctx.globalAlpha = 0.08; ctx.fillStyle = T.error;
+          ctx.fillRect(pad.l, pad.t, cw, yTb - pad.t); ctx.restore();
+        }
+      }
+
+      ctx.strokeStyle = T.cardBorder;
+      ctx.lineWidth = 1;
+      ctx.fillStyle = T.muted;
+      ctx.font = "12px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      for (let g = 0; g <= 4; g++) {
+        const v = minV + ((maxV - minV) * g) / 4;
+        const y = yOf(v);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillText(v.toFixed(2), pad.l - 6, y + 4);
+      }
+
+      const xTicks = Math.min(5, pts.length);
+      for (let k = 0; k < xTicks; k++) {
+        const idx = Math.floor((k * (pts.length - 1)) / Math.max(1, xTicks - 1));
+        ctx.textAlign = k === 0 ? "left" : k === xTicks - 1 ? "right" : "center";
+        ctx.fillText(pts[idx][0].slice(2), xOf(idx), h - 8);
+      }
+
+      if (showBb) {
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(xOf(i), yOf(p[10])) : ctx.lineTo(xOf(i), yOf(p[10]))));
+        for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(xOf(i), yOf(pts[i][11]));
+        ctx.closePath();
+        ctx.save(); ctx.globalAlpha = 0.12; ctx.fillStyle = T.muted; ctx.fill(); ctx.restore();
+      }
+
+      if (showEma) {
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(xOf(i), yOf(p[9])) : ctx.lineTo(xOf(i), yOf(p[9]))));
+        ctx.strokeStyle = T.muted; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      let lastOff = -1;
+      ctx.beginPath();
+      let started = false;
+      pts.forEach((p, i) => {
+        if (p[1] != null) {
+          lastOff = i;
+          if (!started) { ctx.moveTo(xOf(i), yOf(p[1])); started = true; }
+          else ctx.lineTo(xOf(i), yOf(p[1]));
+        }
+      });
+      ctx.strokeStyle = T.primary; ctx.lineWidth = 2.4; ctx.stroke();
+
+      if (lastOff >= 0 && lastOff < pts.length - 1) {
+        ctx.beginPath();
+        for (let i = lastOff; i < pts.length; i++) {
+          const yUp = yOf(pts[i][4] ?? pts[i][2]);
+          i === lastOff ? ctx.moveTo(xOf(i), yUp) : ctx.lineTo(xOf(i), yUp);
+        }
+        for (let i = pts.length - 1; i >= lastOff; i--) ctx.lineTo(xOf(i), yOf(pts[i][3] ?? pts[i][2]));
+        ctx.closePath();
+        ctx.save(); ctx.globalAlpha = 0.22; ctx.fillStyle = T.warning; ctx.fill(); ctx.restore();
+
+        ctx.beginPath(); ctx.setLineDash([5, 4]);
+        for (let i = lastOff; i < pts.length; i++) i === lastOff ? ctx.moveTo(xOf(i), yOf(pts[i][2])) : ctx.lineTo(xOf(i), yOf(pts[i][2]));
+        ctx.strokeStyle = T.warning; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
+
+        pts.slice(lastOff).forEach((p, k) => {
+          const idx = lastOff + k;
+          ctx.beginPath();
+          ctx.arc(xOf(idx), yOf(p[2]), k === 0 ? 4 : 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = k === 0 ? T.primary : T.warning;
+          ctx.fill();
+          ctx.strokeStyle = T.card; ctx.lineWidth = 1.5; ctx.stroke();
+        });
+      }
+
+      if (state.hoverIdx >= 0 && state.hoverIdx < pts.length) {
+        const i = state.hoverIdx;
+        const p = pts[i];
+        const hx = xOf(i), hy = yOf(p[2]);
+        ctx.strokeStyle = T.muted; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ch); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+        ctx.fillStyle = p[1] != null ? T.primary : T.warning; ctx.fill();
+        ctx.strokeStyle = T.card; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+
+    function drawBt() {
+      if (state.tab !== "bt") return;
+      const bt = curData().backtest;
+      if (!bt || !bt.strategies || !bt.strategies.length) return;
+      const T = tok();
+      const { ctx, w, h } = setupCanvas($("cBt"));
+      const pad = { l: 68, r: 38, t: 22, b: 28 };
+      const cw = w - pad.l - pad.r;
+      const ch = h - pad.t - pad.b;
+      const cmap = { pre_nav: T.c1, delayed_official: T.c2, dca: T.c3, buy_hold: T.c4 };
+
+      const allV = [];
+      bt.strategies.forEach((s) => s.equity_curve.forEach((pt) => allV.push(pt[1])));
+      let minV = Math.min(...allV), maxV = Math.max(...allV);
+      const sp = maxV - minV || 1;
+      minV -= sp * 0.04; maxV += sp * 0.04;
+
+      const curve0 = bt.strategies[0].equity_curve;
+      const n = curve0.length;
+      const xOf = (i) => pad.l + (i / Math.max(1, n - 1)) * cw;
+      const yOf = (v) => pad.t + ((maxV - v) / (maxV - minV)) * ch;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = T.cardBorder; ctx.fillStyle = T.muted;
+      ctx.font = "12px ui-monospace, monospace"; ctx.textAlign = "right";
+      for (let g = 0; g <= 4; g++) {
+        const v = minV + ((maxV - minV) * g) / 4;
+        const y = yOf(v);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillText(Math.round(v).toLocaleString("en-US"), pad.l - 6, y + 4);
+      }
+      for (let k = 0; k < 5; k++) {
+        const idx = Math.floor((k * (n - 1)) / 4);
+        ctx.textAlign = k === 0 ? "left" : k === 4 ? "right" : "center";
+        ctx.fillText(curve0[idx][0].slice(2), xOf(idx), h - 8);
+      }
+      bt.strategies.forEach((s) => {
+        ctx.beginPath();
+        s.equity_curve.forEach((pt, i) => (i === 0 ? ctx.moveTo(xOf(i), yOf(pt[1])) : ctx.lineTo(xOf(i), yOf(pt[1]))));
+        ctx.strokeStyle = cmap[s.key] || T.fg;
+        ctx.lineWidth = s.key === "pre_nav" ? 2.5 : 1.8;
+        ctx.stroke();
+      });
+      let lx = pad.l + 8;
+      bt.strategies.forEach((s) => {
+        const lbl = s.key === "pre_nav" ? "Pre-NAV" : s.key === "delayed_official" ? "Delayed" : s.key === "dca" ? "DCA" : "B&H";
+        ctx.fillStyle = cmap[s.key] || T.fg; ctx.fillRect(lx, pad.t - 10, 12, 4);
+        ctx.fillStyle = T.fg; ctx.textAlign = "left"; ctx.font = "12px sans-serif";
+        ctx.fillText(lbl, lx + 16, pad.t - 4);
+        lx += ctx.measureText(lbl).width + 28;
+      });
+    }
+
+    function drawSc() {
+      if (state.tab !== "acc") return;
+      const pts = curData().accuracy?.scatter_points || [];
+      if (!pts.length) return;
+      const T = tok();
+      const { ctx, w, h } = setupCanvas($("cSc"));
+      const pad = { l: 48, r: 22, t: 18, b: 32 };
+      const cw = w - pad.l - pad.r;
+      const ch = h - pad.t - pad.b;
+      const absMax = Math.max(2.5, ...pts.map((p) => Math.max(Math.abs(p[0]), Math.abs(p[1]))));
+      const lim = Math.ceil(absMax * 1.1);
+      const xOf = (v) => pad.l + ((v + lim) / (2 * lim)) * cw;
+      const yOf = (v) => pad.t + ((lim - v) / (2 * lim)) * ch;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = T.border; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, yOf(0)); ctx.lineTo(w - pad.r, yOf(0));
+      ctx.moveTo(xOf(0), pad.t); ctx.lineTo(xOf(0), pad.t + ch);
+      ctx.stroke();
+
+      ctx.beginPath(); ctx.setLineDash([4, 4]); ctx.strokeStyle = T.warning;
+      ctx.moveTo(xOf(-lim), yOf(-lim)); ctx.lineTo(xOf(lim), yOf(lim)); ctx.stroke();
+      ctx.setLineDash([]);
+
+      pts.forEach((p) => {
+        ctx.beginPath(); ctx.arc(xOf(p[0]), yOf(p[1]), 4, 0, Math.PI * 2);
+        ctx.fillStyle = T.primary; ctx.fill();
+      });
+
+      ctx.fillStyle = T.muted; ctx.font = "12px ui-monospace, monospace"; ctx.textAlign = "right";
+      ctx.fillText(`${lim}%`, pad.l - 6, pad.t + 10);
+      ctx.fillText(`-${lim}%`, pad.l - 6, pad.t + ch);
+      ctx.textAlign = "center";
+      ctx.fillText("Actual Daily Return % vs Predicted %", pad.l + cw / 2, h - 8);
+    }
+
+    function drawAll() { drawMain(); drawBt(); drawSc(); }
+
+    function renderAll() {
+      syncThemeBtn();
+      renderFundTabs();
+      renderKpis();
+      renderAttr();
+      updateSim();
+      renderBt();
+      renderAcc();
+      requestAnimationFrame(drawAll);
+    }
+
+    const cMain = $("cMain"), tip = $("tipMain");
+    const layerNames = ["Official NAV", "Layer 1 (Master+FX)", "Layer 2 (Holdings)", "Layer 2+ (Futures)"];
+    cMain.addEventListener("mousemove", (e) => {
+      const pts = filtSeries();
+      if (!pts.length) return;
+      const rect = cMain.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const ratio = Math.max(0, Math.min(1, (x - 56) / Math.max(1, rect.width - 94)));
+      const idx = Math.round(ratio * (pts.length - 1));
+      state.hoverIdx = idx;
+      drawMain();
+      const p = pts[idx];
+      tip.classList.remove("hidden");
+      tip.innerHTML = `<div class="mono" style="font-weight:700;margin-bottom:3px">${esc(p[0])} (${layerNames[p[5]] || "Est"})</div><div>NAV: <strong class="mono">${fmt(p[2], 4)} ฿</strong> ${p[6] != null ? `(${fmtS(p[6], 2)})` : ""}</div>${p[1] == null && p[3] != null ? `<div style="color:var(--warning)">95% CI: ${fmt(p[3], 2)} – ${fmt(p[4], 2)}</div>` : ""}<div>DD: <span class="mono">${p[7] != null ? p[7].toFixed(1) + "%" : "-"}</span> · RSI: <span class="mono">${p[8] != null ? p[8].toFixed(1) : "-"}</span></div><div>Zone Score: <strong class="mono">${p[12] != null ? p[12].toFixed(1) : "-"}/100</strong></div>`;
+      const leftPos = x + 16 + 205 > rect.width ? x - 215 : x + 16;
+      tip.style.left = `${Math.max(8, leftPos)}px`;
+      tip.style.top = "12px";
+    });
+    cMain.addEventListener("mouseleave", () => {
+      state.hoverIdx = -1;
+      tip.classList.add("hidden");
+      drawMain();
+    });
+
+    $("tfBtns").querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.tf = parseInt(b.dataset.tf, 10);
+        state.hoverIdx = -1;
+        $("tfBtns").querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
+        drawMain();
+      });
+    });
+    ["tEma50", "tBb", "tZone"].forEach((id) => $(id).addEventListener("change", drawMain));
+
+    document.querySelectorAll(".panel-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.tab = btn.dataset.panel;
+        document.querySelectorAll(".panel-tab").forEach((x) => x.classList.toggle("active", x === btn));
+        document.querySelectorAll(".panel-body").forEach((p) => p.classList.toggle("hidden", p.id !== `panel-${state.tab}`));
+        requestAnimationFrame(drawAll);
+      });
+    });
+
+    ["sUs", "sAs", "sEu", "sFx"].forEach((id) => $(id).addEventListener("input", updateSim));
+    document.querySelectorAll(".sim-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("sUs").value = btn.dataset.us;
+        $("sAs").value = btn.dataset.as;
+        $("sEu").value = btn.dataset.eu;
+        $("sFx").value = btn.dataset.fx;
+        updateSim();
+      });
+    });
+
+    $("themeBtn").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("fif_theme", next); } catch (e) {}
+      syncThemeBtn();
+      drawAll();
+    });
+
+    window.addEventListener("resize", drawAll);
+    renderAll();
+  })();
+  </script>
+</body>
+</html>
+"""
+
+
+def render_static_html(out_path: Path, force_refresh: bool = False) -> Path:
+    bundle = build_bundle(force_refresh=force_refresh)
+    bundle_json = json.dumps(bundle, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    html = HTML_TEMPLATE.replace("__BUNDLE_JSON__", bundle_json)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(html, encoding="utf-8")
+    return out_path
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build zero-dependency portable static FIF Pre-NAV Dashboard HTML")
+    parser.add_argument("--output", default=str(PROJECT_DIR / "docs" / "index.html"))
+    parser.add_argument("--refresh", action="store_true", help="Fetch latest prices from APIs instead of cache")
+    args = parser.parse_args()
+    out = Path(args.output)
+    render_static_html(out, force_refresh=args.refresh)
+    print(f"Built portable static dashboard: {out} ({out.stat().st_size:,} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
