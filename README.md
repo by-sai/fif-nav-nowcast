@@ -70,7 +70,8 @@ pytest -v tests/test_engine.py
      ```bash
      python3 scripts/build_static_dashboard.py --refresh --output docs/index.html
      ```
-3. **GitHub Pages (เว็บไซต์อัปเดตอัตโนมัติทุกวันทำการ 14:45 น.):**
-   - เวิร์กโฟลว์ `.github/workflows/daily-pages.yml` จะรัน `build_static_dashboard.py --refresh` อัตโนมัติจันทร์–ศุกร์ เวลา 14:45 น. (07:45 UTC) ก่อนเวลา Cut-off 15:30 น. และ deploy โฟลเดอร์ `docs/` ขึ้น GitHub Pages
+3. **GitHub Pages (เว็บไซต์อัปเดตอัตโนมัติวันละ 3 รอบ + ปุ่มบังคับอัปเดตบนหน้าเว็บ):**
+   - เวิร์กโฟลว์ `.github/workflows/daily-pages.yml` จะรัน `build_static_dashboard.py --refresh` อัตโนมัติจันทร์–ศุกร์ เวลา **09:30 / 14:30 / 15:00 น.** (เวลาไทย) และ deploy โฟลเดอร์ `docs/` ขึ้น GitHub Pages
+   - บนหน้าเว็บมีปุ่ม **`↻ อัปเดตราคา`** เพื่อตรวจสอบสถานะรันล่าสุดบน GitHub Actions, สั่งบังคับอัปเดตทันที, หรือรีโหลดล้างแคชได้ตลอดเวลา
 4. **Render / Docker (เว็บแอป FastAPI 24/7):**
    - ใช้ `render.yaml` (Render Blueprint Free Tier) หรือ `Dockerfile` เพื่อ deploy เซิร์ฟเวอร์ FastAPI + Web UI เต็มรูปแบบ (`uvicorn src.api:app --host 0.0.0.0 --port ${PORT:-8000}`)

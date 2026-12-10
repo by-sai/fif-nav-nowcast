@@ -21,11 +21,27 @@ def _r(v: float | None, d: int = 3) -> float | None:
 
 def build_bundle(force_refresh: bool = False) -> dict:
     configs = load_fund_configs()
-    generated_utc = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    bundle: dict = {"generated_at_utc": generated_utc, "funds": [], "by_code": {}}
+    now_utc = dt.datetime.now(dt.timezone.utc)
+    now_bkk = now_utc + dt.timedelta(hours=7)
+    generated_utc = now_utc.strftime("%Y-%m-%d %H:%M UTC")
+    generated_bkk = now_bkk.strftime("%Y-%m-%d %H:%M น. (เวลาไทย)")
+    bundle: dict = {
+        "generated_at_utc": generated_utc,
+        "generated_at_bkk": generated_bkk,
+        "repo": "by-sai/fif-nav-nowcast",
+        "workflow_file": "daily-pages.yml",
+        "funds": [],
+        "by_code": {},
+    }
+    if force_refresh:
+        from src.data_fetcher import _cache
+
+        with _cache._lock:
+            _cache._conn.execute("UPDATE api_cache SET fetched_at = 0")
+            _cache._conn.commit()
 
     for cfg in configs:
-        an = analyze_fund(cfg.code, range_str="3Y", force_refresh=force_refresh)
+        an = analyze_fund(cfg.code, range_str="3Y", force_refresh=False)
         bt = run_backtest(
             an,
             years=2.0,
@@ -420,6 +436,78 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       color: var(--muted);
       padding: 6px 0 12px 0;
     }
+    .btn-upd {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+    .fresh-bar {
+      margin: 4px 0 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.62);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 50;
+    }
+    .modal-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 540px;
+      width: 100%;
+      padding: 18px;
+      max-height: 90vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .info-box {
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .link-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      background: var(--content);
+      color: var(--fg);
+    }
+    .pat-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 12px;
+    }
     @media (max-width: 960px) {
       .kpi-grid, .acc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .two-col, .reasons-grid { grid-template-columns: 1fr; }
@@ -437,9 +525,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <div class="title-area">
         <h1>FIF Pre-NAV Nowcast Dashboard</h1>
         <p id="subTitle" class="subtitle">กำลังโหลดข้อมูล...</p>
+        <p class="fresh-bar">ข้อมูลล่าสุด: <span id="snapBkk" class="mono">-</span> · อัปเดตอัตโนมัติ จ.–ศ. 09:30 / 14:30 / 15:00 น.</p>
       </div>
       <div class="header-actions">
         <div id="fundTabs" class="fund-tabs"></div>
+        <button id="updBtn" type="button" class="btn-upd">↻ อัปเดตราคา</button>
         <button id="themeBtn" type="button">Theme</button>
       </div>
     </header>
@@ -643,6 +733,37 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <footer id="footInfo" class="footer"></footer>
   </div>
 
+  <div id="updModal" class="modal-backdrop hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="updModalTitle">
+      <div class="modal-head">
+        <h3 id="updModalTitle" style="margin:0;font-size:15px">จัดการ &amp; บังคับอัปเดตราคา (GitHub Pages)</h3>
+        <button id="btnCloseUpd" type="button">ปิด</button>
+      </div>
+      <div class="info-box">
+        <div><strong>รอบอัปเดตอัตโนมัติ:</strong> จันทร์–ศุกร์ 09:30 / 14:30 / 15:00 น. (เวลาไทย)</div>
+        <div><strong>ข้อมูลบนหน้าเว็บนี้ (Snapshot):</strong> <span id="mSnap" class="mono">-</span></div>
+        <div><strong>สถานะรันล่าสุดบน GitHub:</strong> <span id="mRunStatus" class="mono">กำลังตรวจสอบ...</span></div>
+        <div id="mRunLinkWrap" class="hidden"><a id="mRunLink" href="https://github.com/by-sai/fif-nav-nowcast/actions/workflows/daily-pages.yml" target="_blank" rel="noopener" style="color:var(--primary);font-size:12px">ดูรายละเอียด Workflow Run บน GitHub ↗</a></div>
+      </div>
+      <div class="btn-row">
+        <button id="btnDispatchNow" type="button" class="btn-upd">⚡ บังคับอัปเดตทันที (1 คลิก)</button>
+        <a id="lnkActions" class="link-btn" href="https://github.com/by-sai/fif-nav-nowcast/actions/workflows/daily-pages.yml" target="_blank" rel="noopener">เปิดหน้า GitHub Actions (กด Run workflow)</a>
+        <button id="btnHardReload" type="button">🔄 รีโหลดหน้าเว็บ (ล้างแคช)</button>
+      </div>
+      <div id="mActionMsg" style="font-size:12px;color:var(--muted)"></div>
+      <details id="patDetails" class="info-box">
+        <summary style="cursor:pointer;font-weight:700">ตั้งค่าปุ่มบังคับอัปเดต 1 คลิกจากหน้านี้ (Optional GitHub Token)</summary>
+        <p style="margin:6px 0 4px 0;color:var(--muted)">สร้าง Fine-Grained PAT ที่ GitHub (จำกัดสิทธิ์เฉพาะ Repo <code>by-sai/fif-nav-nowcast</code> → Permissions → <strong>Actions: Read and write</strong>) ระบบจะเก็บไว้ใน <code>localStorage</code> ของเบราว์เซอร์เครื่องนี้เท่านั้น</p>
+        <input id="patInput" type="password" class="pat-input" placeholder="วาง GitHub Fine-Grained PAT (github_pat_...)" autocomplete="off" />
+        <div class="btn-row" style="margin-top:6px">
+          <button id="btnSavePat" type="button" class="btn-upd">บันทึก Token</button>
+          <button id="btnClearPat" type="button">ล้าง Token</button>
+        </div>
+        <div id="patStatus" style="font-size:12px;color:var(--muted);margin-top:4px"></div>
+      </details>
+    </div>
+  </div>
+
   <script>
   const BUNDLE = __BUNDLE_JSON__;
   (() => {
@@ -779,7 +900,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .map((r) => `<div class="reason-item"><span style="color:var(--primary);font-weight:700">•</span><span>${esc(r)}</span></div>`)
         .join("");
 
-      $("footInfo").textContent = `FIF Pre-NAV Nowcast Portable Dashboard · Snapshot: ${BUNDLE.generated_at_utc} · แหล่งข้อมูล: Finnomena API & Yahoo Finance (ใช้สำหรับวิเคราะห์ประกอบการตัดสินใจก่อน Cut-off 15:30 น.)`;
+      const bkkTxt = BUNDLE.generated_at_bkk || BUNDLE.generated_at_utc || "-";
+      $("snapBkk").textContent = bkkTxt;
+      if ($("mSnap")) $("mSnap").textContent = bkkTxt;
+      $("footInfo").textContent = `FIF Pre-NAV Nowcast Portable Dashboard · อัปเดตล่าสุด: ${bkkTxt} (${BUNDLE.generated_at_utc}) · รอบอัตโนมัติ จ.–ศ. 09:30 / 14:30 / 15:00 น. · แหล่งข้อมูล: Finnomena API & Yahoo Finance`;
     }
 
     function renderAttr() {
@@ -1169,6 +1293,160 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       try { localStorage.setItem("fif_theme", next); } catch (e) {}
       syncThemeBtn();
       drawAll();
+    });
+
+    const GH_REPO = BUNDLE.repo || "by-sai/fif-nav-nowcast";
+    const WF_FILE = BUNDLE.workflow_file || "daily-pages.yml";
+    const PAT_KEY = "fif_gh_pat";
+
+    function fmtBkkIso(iso) {
+      if (!iso) return "-";
+      try {
+        const dt = new Date(iso);
+        const s = dt.toLocaleString("sv-SE", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+        return s.slice(0, 16) + " น.";
+      } catch (e) {
+        return iso;
+      }
+    }
+
+    function getPat() {
+      try { return (localStorage.getItem(PAT_KEY) || "").trim(); } catch (e) { return ""; }
+    }
+
+    function syncPatUi() {
+      const p = getPat();
+      $("patStatus").textContent = p ? "สถานะ: บันทึก Token ไว้ในเบราว์เซอร์นี้แล้ว (พร้อมกดอัปเดต 1 คลิก)" : "สถานะ: ยังไม่ได้บันทึก Token";
+    }
+
+    async function fetchLatestRun(cacheBust = false) {
+      const qs = cacheBust ? `?_t=${Date.now()}` : "";
+      const url = `https://api.github.com/repos/${GH_REPO}/actions/workflows/${WF_FILE}/runs?per_page=1${cacheBust ? "&_t=" + Date.now() : ""}`;
+      try {
+        const hdrs = { Accept: "application/vnd.github+json" };
+        const pat = getPat();
+        if (pat && cacheBust) hdrs.Authorization = `Bearer ${pat}`;
+        const res = await fetch(url, { headers: hdrs, cache: cacheBust ? "no-store" : "default" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const run = (data.workflow_runs || [])[0];
+        if (!run) {
+          $("mRunStatus").textContent = "ยังไม่มีประวัติรันบน Actions";
+          return null;
+        }
+        const st = run.status === "completed" ? (run.conclusion === "success" ? "สำเร็จ ✓" : `ล้มเหลว (${run.conclusion})`) : `กำลังทำงาน (${run.status})...`;
+        $("mRunStatus").textContent = `${st} · ${fmtBkkIso(run.updated_at || run.created_at)}`;
+        $("mRunLink").href = run.html_url || `https://github.com/${GH_REPO}/actions/workflows/${WF_FILE}`;
+        $("mRunLinkWrap").classList.remove("hidden");
+        return run;
+      } catch (err) {
+        $("mRunStatus").textContent = `เช็กสถานะอัตโนมัติไม่สำเร็จ (${err.message})`;
+        return null;
+      }
+    }
+
+    function hardReloadPage() {
+      try {
+        if (window.location.protocol && window.location.protocol.startsWith("http")) {
+          const u = new URL(window.location.href);
+          u.searchParams.set("_ts", String(Date.now()));
+          window.location.replace(u.toString());
+          return;
+        }
+      } catch (e) {}
+      window.location.reload();
+    }
+
+    $("updBtn").addEventListener("click", () => {
+      syncPatUi();
+      $("mActionMsg").textContent = "";
+      $("updModal").classList.remove("hidden");
+      if (typeof fetch === "function") fetchLatestRun(false);
+    });
+    $("btnCloseUpd").addEventListener("click", () => $("updModal").classList.add("hidden"));
+    $("updModal").addEventListener("click", (e) => {
+      if (e.target === $("updModal")) $("updModal").classList.add("hidden");
+    });
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") $("updModal").classList.add("hidden");
+      });
+    }
+
+    $("btnHardReload").addEventListener("click", hardReloadPage);
+
+    $("btnSavePat").addEventListener("click", () => {
+      const val = ($("patInput").value || "").trim();
+      if (!val) {
+        $("patStatus").textContent = "กรุณาวาง Token ก่อนกดบันทึก";
+        return;
+      }
+      try { localStorage.setItem(PAT_KEY, val); } catch (e) {}
+      $("patInput").value = "";
+      syncPatUi();
+      $("mActionMsg").style.color = "var(--success)";
+      $("mActionMsg").textContent = "บันทึก Token เรียบร้อยแล้ว สามารถกดปุ่ม '⚡ บังคับอัปเดตทันที (1 คลิก)' ด้านบนได้เลย";
+    });
+
+    $("btnClearPat").addEventListener("click", () => {
+      try { localStorage.removeItem(PAT_KEY); } catch (e) {}
+      $("patInput").value = "";
+      syncPatUi();
+      $("mActionMsg").style.color = "var(--muted)";
+      $("mActionMsg").textContent = "ล้าง Token จากเบราว์เซอร์นี้แล้ว";
+    });
+
+    $("btnDispatchNow").addEventListener("click", async () => {
+      const pat = getPat();
+      if (!pat) {
+        $("patDetails").open = true;
+        $("mActionMsg").style.color = "var(--warning)";
+        $("mActionMsg").textContent = "ยังไม่มี Token ในเบราว์เซอร์นี้ — กดปุ่ม 'เปิดหน้า GitHub Actions' เพื่อสั่ง Run workflow ได้ทันที หรือวาง Fine-Grained Token ด้านล่างสำหรับโหมด 1 คลิก";
+        return;
+      }
+      const btn = $("btnDispatchNow");
+      btn.disabled = true;
+      $("mActionMsg").style.color = "var(--primary)";
+      $("mActionMsg").textContent = "กำลังส่งคำสั่งอัปเดตไปยัง GitHub Actions...";
+      const triggerTimeMs = Date.now() - 10000;
+      try {
+        const res = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${WF_FILE}/dispatches`, {
+          method: "POST",
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: `Bearer ${pat}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ ref: "main" }),
+        });
+        if (res.status !== 204 && !res.ok) {
+          throw new Error(`HTTP ${res.status} (ตรวจสิทธิ์ Actions: Read & write ของ Token)`);
+        }
+        $("mActionMsg").textContent = "ส่งคำสั่งสำเร็จแล้ว! กำลังรอ GitHub Actions ดึงราคาล่าสุดและ Deploy (ปกติ ~40–60 วินาที)...";
+        await new Promise((r) => setTimeout(r, 4000));
+        for (let attempt = 0; attempt < 24; attempt++) {
+          const run = await fetchLatestRun(true);
+          if (run && new Date(run.created_at).getTime() >= triggerTimeMs) {
+            if (run.status === "completed") {
+              if (run.conclusion === "success") {
+                $("mActionMsg").style.color = "var(--success)";
+                $("mActionMsg").textContent = "อัปเดตราคาและ Deploy สำเร็จ ✓ กำลังรีโหลดหน้าเว็บ...";
+                setTimeout(hardReloadPage, 2000);
+                return;
+              }
+              throw new Error(`Workflow จบด้วยสถานะ ${run.conclusion}`);
+            }
+          }
+          await new Promise((r) => setTimeout(r, 8000));
+        }
+        $("mActionMsg").style.color = "var(--warning)";
+        $("mActionMsg").textContent = "Actions ยังประมวลผลอยู่ — รอสักครู่แล้วกด '🔄 รีโหลดหน้าเว็บ (ล้างแคช)' เพื่อดูข้อมูลใหม่";
+      } catch (err) {
+        $("mActionMsg").style.color = "var(--error)";
+        $("mActionMsg").textContent = `สั่งอัปเดตไม่สำเร็จ: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     window.addEventListener("resize", drawAll);
