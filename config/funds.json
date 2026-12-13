@@ -19,7 +19,7 @@
       "ter_pct": 1.4065,
       "equity_exposure_pct": 96.67,
       "cash_pct": 0.76,
-      "holdings_as_of": "2026-12-10",
+      "holdings_as_of": "2026-12-13",
       "futures_symbol": "NQ=F",
       "holdings": [
         {
@@ -153,7 +153,7 @@
       "ter_pct": 1.2255,
       "equity_exposure_pct": 96.67,
       "cash_pct": 0.76,
-      "holdings_as_of": "2026-12-10",
+      "holdings_as_of": "2026-12-13",
       "futures_symbol": "NQ=F",
       "holdings": [
         {
@@ -287,7 +287,7 @@
       "ter_pct": 0.65,
       "equity_exposure_pct": 99.94,
       "cash_pct": 0.06,
-      "holdings_as_of": "2026-12-10",
+      "holdings_as_of": "2026-12-13",
       "futures_symbol": "NQ=F",
       "holdings": [
         {
@@ -419,7 +419,7 @@
       "ter_pct": 0.62,
       "equity_exposure_pct": 99.84,
       "cash_pct": 0.15,
-      "holdings_as_of": "2026-12-10",
+      "holdings_as_of": "2026-12-13",
       "futures_symbol": "ES=F",
       "holdings": [
         {
@@ -551,7 +551,7 @@
       "ter_pct": 1.45,
       "equity_exposure_pct": 95.58,
       "cash_pct": 4.41,
-      "holdings_as_of": "2026-12-10",
+      "holdings_as_of": "2026-12-13",
       "futures_symbol": null,
       "holdings": [
         {
@@ -703,7 +703,7 @@
       "ter_pct": 1.4278,
       "equity_exposure_pct": 94.95,
       "cash_pct": 1.01,
-      "holdings_as_of": "2026-12-10",
+      "holdings_as_of": "2026-12-13",
       "futures_symbol": null,
       "holdings": [
         {
