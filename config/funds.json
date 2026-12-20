@@ -19,7 +19,7 @@
       "ter_pct": 1.4065,
       "equity_exposure_pct": 96.67,
       "cash_pct": 0.76,
-      "holdings_as_of": "2026-12-13",
+      "holdings_as_of": "2026-12-20",
       "futures_symbol": "NQ=F",
       "holdings": [
         {
@@ -153,7 +153,7 @@
       "ter_pct": 1.2255,
       "equity_exposure_pct": 96.67,
       "cash_pct": 0.76,
-      "holdings_as_of": "2026-12-13",
+      "holdings_as_of": "2026-12-20",
       "futures_symbol": "NQ=F",
       "holdings": [
         {
@@ -287,7 +287,7 @@
       "ter_pct": 0.65,
       "equity_exposure_pct": 99.94,
       "cash_pct": 0.06,
-      "holdings_as_of": "2026-12-13",
+      "holdings_as_of": "2026-12-20",
       "futures_symbol": "NQ=F",
       "holdings": [
         {
@@ -419,7 +419,7 @@
       "ter_pct": 0.62,
       "equity_exposure_pct": 99.84,
       "cash_pct": 0.15,
-      "holdings_as_of": "2026-12-13",
+      "holdings_as_of": "2026-12-20",
       "futures_symbol": "ES=F",
       "holdings": [
         {
@@ -549,15 +549,15 @@
       "typical_nav_lag_days": 2,
       "front_end_fee_pct": 1.5,
       "ter_pct": 1.45,
-      "equity_exposure_pct": 95.58,
-      "cash_pct": 4.41,
-      "holdings_as_of": "2026-12-13",
+      "equity_exposure_pct": 94.34,
+      "cash_pct": 5.54,
+      "holdings_as_of": "2026-12-20",
       "futures_symbol": null,
       "holdings": [
         {
           "symbol": "2330.TW",
           "name": "Taiwan Semiconductor Mfg (TSMC)",
-          "weight_pct": 6.06,
+          "weight_pct": 6.89,
           "currency": "TWD",
           "region": "Asia",
           "fx_pair": "TWD=X",
@@ -565,19 +565,39 @@
           "adr_symbol": "TSM"
         },
         {
-          "symbol": "005930.KS",
-          "name": "Samsung Electronics Co Ltd",
-          "weight_pct": 4.19,
-          "currency": "KRW",
+          "symbol": "TCS.NS",
+          "name": "Tata Consultancy Services Ltd",
+          "weight_pct": 4.18,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "INFY.NS",
+          "name": "Infosys Ltd",
+          "weight_pct": 4.1,
+          "currency": "USD",
+          "region": "US",
+          "fx_pair": null,
+          "fx_direction": 1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "7974.T",
+          "name": "Nintendo Co Ltd",
+          "weight_pct": 4.06,
+          "currency": "JPY",
           "region": "Asia",
-          "fx_pair": "KRW=X",
+          "fx_pair": "JPY=X",
           "fx_direction": -1,
           "adr_symbol": null
         },
         {
           "symbol": "000660.KS",
           "name": "SK Hynix Inc",
-          "weight_pct": 3.99,
+          "weight_pct": 3.48,
           "currency": "KRW",
           "region": "Asia",
           "fx_pair": "KRW=X",
@@ -585,39 +605,19 @@
           "adr_symbol": null
         },
         {
-          "symbol": "285A.T",
-          "name": "Kioxia Holdings Corp",
-          "weight_pct": 3.23,
-          "currency": "JPY",
+          "symbol": "005930.KS",
+          "name": "Samsung Electronics Co Ltd",
+          "weight_pct": 3.37,
+          "currency": "KRW",
           "region": "Asia",
-          "fx_pair": "JPY=X",
-          "fx_direction": -1,
-          "adr_symbol": null
-        },
-        {
-          "symbol": "7974.T",
-          "name": "Nintendo Co Ltd",
-          "weight_pct": 3.19,
-          "currency": "JPY",
-          "region": "Asia",
-          "fx_pair": "JPY=X",
-          "fx_direction": -1,
-          "adr_symbol": null
-        },
-        {
-          "symbol": "2454.TW",
-          "name": "MediaTek Inc",
-          "weight_pct": 3.15,
-          "currency": "TWD",
-          "region": "Asia",
-          "fx_pair": "TWD=X",
+          "fx_pair": "KRW=X",
           "fx_direction": -1,
           "adr_symbol": null
         },
         {
           "symbol": "9999.HK",
           "name": "NetEase Inc",
-          "weight_pct": 2.92,
+          "weight_pct": 3.27,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -627,7 +627,7 @@
         {
           "symbol": "0700.HK",
           "name": "Tencent Holdings Ltd",
-          "weight_pct": 2.89,
+          "weight_pct": 3.14,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -635,9 +635,9 @@
           "adr_symbol": null
         },
         {
-          "symbol": "6098.T",
-          "name": "Recruit Holdings Co Ltd",
-          "weight_pct": 2.48,
+          "symbol": "6857.T",
+          "name": "Advantest Corp",
+          "weight_pct": 3.14,
           "currency": "JPY",
           "region": "Asia",
           "fx_pair": "JPY=X",
@@ -649,7 +649,7 @@
         {
           "symbol": "^TWII",
           "name": "TWSE Index (Taiwan Tech Market Proxy)",
-          "weight_pct": 22.46,
+          "weight_pct": 20.77,
           "region": "Asia",
           "currency": "TWD",
           "fx_pair": "TWD=X",
@@ -658,7 +658,7 @@
         {
           "symbol": "^N225",
           "name": "Nikkei 225 Index (Japan Tech Proxy)",
-          "weight_pct": 16.33,
+          "weight_pct": 15.1,
           "region": "Asia",
           "currency": "JPY",
           "fx_pair": "JPY=X",
@@ -667,7 +667,7 @@
         {
           "symbol": "^KS11",
           "name": "KOSPI Composite (Korea Tech Proxy)",
-          "weight_pct": 12.25,
+          "weight_pct": 11.33,
           "region": "Asia",
           "currency": "KRW",
           "fx_pair": "KRW=X",
@@ -676,7 +676,7 @@
         {
           "symbol": "3067.HK",
           "name": "iShares Hang Seng TECH ETF (China/HK Tech Proxy)",
-          "weight_pct": 12.44,
+          "weight_pct": 11.51,
           "region": "Asia",
           "currency": "HKD",
           "fx_pair": "HKD=X",
@@ -701,15 +701,15 @@
       "typical_nav_lag_days": 2,
       "front_end_fee_pct": 1.5,
       "ter_pct": 1.4278,
-      "equity_exposure_pct": 94.95,
-      "cash_pct": 1.01,
-      "holdings_as_of": "2026-12-13",
+      "equity_exposure_pct": 94.91,
+      "cash_pct": 3.31,
+      "holdings_as_of": "2026-12-20",
       "futures_symbol": null,
       "holdings": [
         {
           "symbol": "0700.HK",
           "name": "Tencent Holdings Ltd",
-          "weight_pct": 9.73,
+          "weight_pct": 9.0,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -719,7 +719,7 @@
         {
           "symbol": "9988.HK",
           "name": "Alibaba Group Holding Ltd",
-          "weight_pct": 9.33,
+          "weight_pct": 8.42,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -729,7 +729,7 @@
         {
           "symbol": "9999.HK",
           "name": "NetEase Inc",
-          "weight_pct": 4.51,
+          "weight_pct": 4.28,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -739,7 +739,7 @@
         {
           "symbol": "3968.HK",
           "name": "China Merchants Bank Co Ltd (H)",
-          "weight_pct": 4.27,
+          "weight_pct": 4.1,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -749,7 +749,7 @@
         {
           "symbol": "2318.HK",
           "name": "Ping An Insurance Group (H)",
-          "weight_pct": 3.76,
+          "weight_pct": 4.01,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -759,7 +759,7 @@
         {
           "symbol": "0998.HK",
           "name": "China CITIC Bank Corp (H)",
-          "weight_pct": 2.34,
+          "weight_pct": 2.26,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -767,19 +767,9 @@
           "adr_symbol": null
         },
         {
-          "symbol": "3606.HK",
-          "name": "Fuyao Glass Industry Group (H)",
-          "weight_pct": 2.2,
-          "currency": "HKD",
-          "region": "Asia",
-          "fx_pair": "HKD=X",
-          "fx_direction": -1,
-          "adr_symbol": null
-        },
-        {
-          "symbol": "3690.HK",
-          "name": "Meituan",
-          "weight_pct": 2.18,
+          "symbol": "2328.HK",
+          "name": "PICC Property and Casualty Co Ltd Class H",
+          "weight_pct": 2.24,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -789,7 +779,17 @@
         {
           "symbol": "2601.HK",
           "name": "China Pacific Insurance Group (H)",
-          "weight_pct": 1.97,
+          "weight_pct": 1.99,
+          "currency": "HKD",
+          "region": "Asia",
+          "fx_pair": "HKD=X",
+          "fx_direction": -1,
+          "adr_symbol": null
+        },
+        {
+          "symbol": "3606.HK",
+          "name": "Fuyao Glass Industry Group (H)",
+          "weight_pct": 1.96,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -799,7 +799,7 @@
         {
           "symbol": "0388.HK",
           "name": "Hong Kong Exchanges and Clearing Ltd",
-          "weight_pct": 1.91,
+          "weight_pct": 1.94,
           "currency": "HKD",
           "region": "Asia",
           "fx_pair": "HKD=X",
@@ -811,7 +811,7 @@
         {
           "symbol": "2801.HK",
           "name": "iShares Core MSCI China ETF (Broad China Proxy)",
-          "weight_pct": 23.75,
+          "weight_pct": 24.63,
           "region": "Asia",
           "currency": "HKD",
           "fx_pair": "HKD=X",
@@ -820,7 +820,7 @@
         {
           "symbol": "3067.HK",
           "name": "iShares Hang Seng TECH ETF (China Tech Proxy)",
-          "weight_pct": 14.25,
+          "weight_pct": 14.78,
           "region": "Asia",
           "currency": "HKD",
           "fx_pair": "HKD=X",
@@ -829,7 +829,7 @@
         {
           "symbol": "3188.HK",
           "name": "CAM CSI 300 Index ETF (China A-Shares Proxy)",
-          "weight_pct": 14.75,
+          "weight_pct": 15.3,
           "region": "Asia",
           "currency": "HKD",
           "fx_pair": "HKD=X",
